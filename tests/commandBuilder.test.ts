@@ -78,7 +78,7 @@ describe("commandBuilder", () => {
         localPath: "/vault",
         settings: makeSettings({ remotePath: "   " }),
       }),
-    ).toThrow(/未配置远端路径/);
+    ).toThrow(/Remote path is not configured/);
   });
 
   it("normalizes, builds env vars for, and masks proxy URLs", () => {

@@ -1,19 +1,20 @@
 import { App, Modal, Notice } from "obsidian";
+import { t, TranslationKey } from "../i18n";
 import { formatBytes, formatDuration, formatSpeed } from "../rclone/progressParser";
 import { SyncManager } from "../sync/syncManager";
 import { SyncLogEntry, SyncMode, SyncProgress, SyncTrigger } from "../types";
 
-const MODE_LABELS: Record<SyncMode, string> = {
-  bisync: "双向同步 (bisync)",
-  push: "单向推送 (本地 → 远端)",
-  pull: "单向拉取 (远端 → 本地)",
+const MODE_KEYS: Record<SyncMode, TranslationKey> = {
+  bisync: "mode.bisync",
+  push: "mode.push",
+  pull: "mode.pull",
 };
 
-const TRIGGER_LABELS: Record<SyncTrigger, string> = {
-  manual: "手动触发",
-  interval: "定时自动同步",
-  "file-change": "文件变更自动同步",
-  startup: "启动自动同步",
+const TRIGGER_KEYS: Record<SyncTrigger, TranslationKey> = {
+  manual: "trigger.manual",
+  interval: "trigger.interval",
+  "file-change": "trigger.file-change",
+  startup: "trigger.startup",
 };
 
 export class SyncProgressModal extends Modal {
@@ -49,7 +50,7 @@ export class SyncProgressModal extends Modal {
 
     // Header
     const headerEl = contentEl.createDiv({ cls: "rclone-modal-header" });
-    headerEl.createEl("h2", { text: "Rclone 同步状态" });
+    headerEl.createDiv({ cls: "rclone-modal-title", text: t("modal.title") });
     this.statusBadgeEl = headerEl.createSpan({ cls: "rclone-badge" });
 
     this.metaEl = contentEl.createDiv({ cls: "rclone-modal-meta" });
@@ -71,10 +72,10 @@ export class SyncProgressModal extends Modal {
 
     // Stats grid
     const statsGrid = contentEl.createDiv({ cls: "rclone-stats-grid" });
-    this.statsBytesEl = this.createStatCard(statsGrid, "已传输数据");
-    this.statsFilesEl = this.createStatCard(statsGrid, "传输文件数");
-    this.statsSpeedEl = this.createStatCard(statsGrid, "传输速度");
-    this.statsEtaEl = this.createStatCard(statsGrid, "剩余 / 耗时");
+    this.statsBytesEl = this.createStatCard(statsGrid, t("modal.statBytes"));
+    this.statsFilesEl = this.createStatCard(statsGrid, t("modal.statFiles"));
+    this.statsSpeedEl = this.createStatCard(statsGrid, t("modal.statSpeed"));
+    this.statsEtaEl = this.createStatCard(statsGrid, t("modal.statEta"));
 
     // Active transferring files
     this.transferringContainerEl = contentEl.createDiv({ cls: "rclone-transferring-list is-hidden" });
@@ -84,15 +85,18 @@ export class SyncProgressModal extends Modal {
 
     // Logs section
     const logHeader = contentEl.createDiv({ cls: "rclone-log-header" });
-    logHeader.createEl("h3", { text: "实时日志" });
-    const copyBtn = logHeader.createEl("button", { text: "复制日志", cls: "rclone-btn-small" });
+    logHeader.createDiv({ cls: "rclone-log-title", text: t("modal.logsTitle") });
+    const copyBtn = logHeader.createEl("button", {
+      text: t("modal.copyLogs"),
+      cls: "rclone-btn-small",
+    });
     copyBtn.addEventListener("click", () => {
       const text = this.syncManager
         .getRecentLogs()
         .map((l) => `[${l.timestamp}] [${l.level.toUpperCase()}] ${l.object ? `${l.object}: ` : ""}${l.message}`)
         .join("\n");
       void navigator.clipboard.writeText(text).then(() => {
-        new Notice("已复制同步日志到剪贴板");
+        new Notice(t("notice.logsCopied"));
       });
     });
 
@@ -136,7 +140,7 @@ export class SyncProgressModal extends Modal {
     this.logListEl.empty();
     const logs = this.syncManager.getRecentLogs();
     if (logs.length === 0) {
-      this.logListEl.createDiv({ cls: "rclone-log-empty", text: "暂无日志记录。" });
+      this.logListEl.createDiv({ cls: "rclone-log-empty", text: t("modal.noLogs") });
     } else {
       for (const entry of logs) {
         this.appendLogEntry(entry, false);
@@ -155,10 +159,12 @@ export class SyncProgressModal extends Modal {
     this.statusBadgeEl.className = "rclone-badge";
     if (state === "syncing" && currentRun) {
       this.statusBadgeEl.addClass("is-syncing");
-      this.statusBadgeEl.setText(currentRun.dryRun ? "干跑测试中" : "同步中");
+      this.statusBadgeEl.setText(
+        currentRun.dryRun ? t("modal.badgeDryRun") : t("modal.badgeSyncing"),
+      );
       const flags = [
-        MODE_LABELS[currentRun.mode],
-        TRIGGER_LABELS[currentRun.trigger],
+        t(MODE_KEYS[currentRun.mode]),
+        t(TRIGGER_KEYS[currentRun.trigger]),
         currentRun.resync ? "--resync" : "",
         currentRun.dryRun ? "--dry-run" : "",
       ].filter(Boolean);
@@ -166,29 +172,36 @@ export class SyncProgressModal extends Modal {
       this.renderProgress(currentRun.progress);
     } else if (state === "cancelling") {
       this.statusBadgeEl.addClass("is-warning");
-      this.statusBadgeEl.setText("正在取消");
-      this.metaEl.setText("正在安全终止 rclone 进程...");
+      this.statusBadgeEl.setText(t("modal.badgeCancelling"));
+      this.metaEl.setText(t("modal.metaCancelling"));
     } else if (lastResult) {
       if (lastResult.cancelled) {
         this.statusBadgeEl.addClass("is-warning");
-        this.statusBadgeEl.setText("已取消");
+        this.statusBadgeEl.setText(t("modal.badgeCancelled"));
       } else if (lastResult.success) {
         this.statusBadgeEl.addClass("is-success");
-        this.statusBadgeEl.setText(lastResult.dryRun ? "干跑完成" : "同步成功");
+        this.statusBadgeEl.setText(
+          lastResult.dryRun ? t("modal.badgeDryRunDone") : t("modal.badgeSuccess"),
+        );
       } else {
         this.statusBadgeEl.addClass("is-error");
-        this.statusBadgeEl.setText("同步失败");
+        this.statusBadgeEl.setText(t("modal.badgeFailed"));
       }
-      const durationSec = (lastResult.durationMs / 1000).toFixed(1);
-      const finishedTime = new Date(lastResult.finishedAt).toLocaleTimeString();
+      const duration = (lastResult.durationMs / 1000).toFixed(1);
+      const time = new Date(lastResult.finishedAt).toLocaleTimeString();
       this.metaEl.setText(
-        `${MODE_LABELS[lastResult.mode]} · ${TRIGGER_LABELS[lastResult.trigger]} · 完成于 ${finishedTime}（耗时 ${durationSec}s）`,
+        t("modal.metaFinished", {
+          mode: t(MODE_KEYS[lastResult.mode]),
+          trigger: t(TRIGGER_KEYS[lastResult.trigger]),
+          time,
+          duration,
+        }),
       );
       this.renderProgress(lastResult.finalProgress);
     } else {
-      this.statusBadgeEl.setText("空闲");
-      this.metaEl.setText("尚未执行过同步任务。");
-      this.phaseEl.setText("准备就绪");
+      this.statusBadgeEl.setText(t("modal.badgeIdle"));
+      this.metaEl.setText(t("modal.metaIdle"));
+      this.phaseEl.setText(t("phase.ready"));
       this.pctEl.setText("-");
       this.progressFillEl.removeClass("is-indeterminate");
       this.progressFillEl.style.width = "0%";
@@ -205,16 +218,16 @@ export class SyncProgressModal extends Modal {
       this.pendingBannerEl.removeClass("is-hidden");
       const msg =
         pending.coalescedCount > 1
-          ? `队列中有 1 个待执行同步（已合并 ${pending.coalescedCount} 次触发），当前任务完成后将自动运行。`
-          : `队列中有 1 个待执行同步（${TRIGGER_LABELS[pending.trigger]}），当前任务完成后将自动运行。`;
+          ? t("modal.pendingCoalesced", { count: pending.coalescedCount })
+          : t("modal.pendingSingle", { trigger: t(TRIGGER_KEYS[pending.trigger]) });
       this.pendingBannerEl.createSpan({ text: msg });
       const clearBtn = this.pendingBannerEl.createEl("button", {
-        text: "取消排队",
+        text: t("modal.clearPending"),
         cls: "rclone-btn-small",
       });
       clearBtn.addEventListener("click", () => {
         this.syncManager.clearPendingSync();
-        new Notice("已取消排队中的同步请求");
+        new Notice(t("notice.pendingCleared"));
       });
     } else {
       this.pendingBannerEl.addClass("is-hidden");
@@ -224,11 +237,9 @@ export class SyncProgressModal extends Modal {
     this.resyncAlertEl.empty();
     if (state === "idle" && lastResult && !lastResult.success && lastResult.needsBisyncResync) {
       this.resyncAlertEl.removeClass("is-hidden");
-      this.resyncAlertEl.createSpan({
-        text: "检测到 rclone bisync 需要初始化或重新建立基线（首次使用 bisync 或上次意外中断）。",
-      });
+      this.resyncAlertEl.createSpan({ text: t("modal.resyncAlert") });
       const resyncBtn = this.resyncAlertEl.createEl("button", {
-        text: "执行 Bisync 初始化 (--resync)",
+        text: t("modal.resyncBtn"),
         cls: "mod-cta rclone-btn-small",
       });
       resyncBtn.addEventListener("click", () => {
@@ -242,7 +253,7 @@ export class SyncProgressModal extends Modal {
     this.actionsEl.empty();
     if (state === "idle") {
       const syncBtn = this.actionsEl.createEl("button", {
-        text: "立即同步",
+        text: t("modal.syncNow"),
         cls: "mod-cta",
       });
       syncBtn.addEventListener("click", () => {
@@ -250,14 +261,14 @@ export class SyncProgressModal extends Modal {
       });
 
       const dryRunBtn = this.actionsEl.createEl("button", {
-        text: "干跑测试 (Dry Run)",
+        text: t("modal.dryRunBtn"),
       });
       dryRunBtn.addEventListener("click", () => {
         this.syncManager.requestSync("manual", { dryRun: true });
       });
     } else {
       const cancelBtn = this.actionsEl.createEl("button", {
-        text: state === "cancelling" ? "正在取消..." : "取消当前同步",
+        text: state === "cancelling" ? t("modal.cancellingBtn") : t("modal.cancelBtn"),
         cls: "mod-warning",
       });
       cancelBtn.disabled = state === "cancelling";
@@ -266,7 +277,7 @@ export class SyncProgressModal extends Modal {
       });
 
       const queueBtn = this.actionsEl.createEl("button", {
-        text: pending ? "已加入队列" : "完成后再同步一次",
+        text: pending ? t("modal.queuedBtn") : t("modal.queueNextBtn"),
       });
       queueBtn.disabled = Boolean(pending) || state === "cancelling";
       queueBtn.addEventListener("click", () => {
@@ -279,7 +290,7 @@ export class SyncProgressModal extends Modal {
     const run = this.syncManager.getCurrentRun();
     const isSyncing = this.syncManager.getState() === "syncing";
 
-    this.phaseEl.setText(progress.phase || (isSyncing ? "同步中..." : "已完成"));
+    this.phaseEl.setText(progress.phase || (isSyncing ? t("phase.syncing") : t("phase.done")));
 
     if (progress.percentage !== null) {
       this.progressFillEl.removeClass("is-indeterminate");
@@ -288,7 +299,7 @@ export class SyncProgressModal extends Modal {
     } else if (isSyncing) {
       this.progressFillEl.addClass("is-indeterminate");
       this.progressFillEl.style.width = "35%";
-      this.pctEl.setText("扫描中");
+      this.pctEl.setText(t("phase.scanningShort"));
     } else {
       this.progressFillEl.removeClass("is-indeterminate");
       this.progressFillEl.style.width = "0%";
@@ -303,9 +314,7 @@ export class SyncProgressModal extends Modal {
 
     this.statsSpeedEl.setText(progress.speed > 0 ? formatSpeed(progress.speed) : "-");
 
-    const elapsedSeconds = run
-      ? (Date.now() - run.startedAt) / 1000
-      : progress.elapsedTime;
+    const elapsedSeconds = run ? (Date.now() - run.startedAt) / 1000 : progress.elapsedTime;
     const etaStr = progress.eta !== null ? formatDuration(progress.eta) : "-";
     this.statsEtaEl.setText(`${etaStr} / ${formatDuration(elapsedSeconds)}`);
 
@@ -315,7 +324,7 @@ export class SyncProgressModal extends Modal {
       this.transferringContainerEl.removeClass("is-hidden");
       this.transferringContainerEl.createDiv({
         cls: "rclone-transferring-title",
-        text: `正在传输 (${progress.transferring.length})`,
+        text: t("modal.transferringTitle", { count: progress.transferring.length }),
       });
       for (const file of progress.transferring.slice(0, 6)) {
         const row = this.transferringContainerEl.createDiv({ cls: "rclone-transferring-item" });

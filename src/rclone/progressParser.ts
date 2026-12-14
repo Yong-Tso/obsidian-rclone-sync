@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { SyncLogEntry, SyncProgress, TransferringFile } from "../types";
 
 // eslint-disable-next-line no-control-regex
@@ -100,15 +101,15 @@ export function computePercentage(stats: RcloneStatsRaw): number | null {
 function inferPhase(stats: RcloneStatsRaw): string {
   const transferringCount = stats.transferring?.length ?? 0;
   if (transferringCount > 0) {
-    return `正在传输 ${transferringCount} 个文件`;
+    return t("phase.transferring", { count: transferringCount });
   }
   if ((stats.totalTransfers ?? 0) > 0 && (stats.transfers ?? 0) >= (stats.totalTransfers ?? 0)) {
-    return "正在收尾并校验状态";
+    return t("phase.finalizing");
   }
   if ((stats.totalChecks ?? 0) > 0 && (stats.checks ?? 0) < (stats.totalChecks ?? 0)) {
-    return `正在比对文件 (${stats.checks ?? 0}/${stats.totalChecks})`;
+    return t("phase.checking", { checks: stats.checks ?? 0, total: stats.totalChecks ?? 0 });
   }
-  return "正在扫描文件列表...";
+  return t("phase.scanning");
 }
 
 export function parseRcloneLogLine(rawLine: string): ParsedLine {

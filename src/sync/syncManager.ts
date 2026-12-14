@@ -11,6 +11,7 @@ import {
   SyncState,
   SyncTrigger,
 } from "../types";
+import { t } from "../i18n";
 import { buildRcloneArgs, maskProxyUrl, normalizeProxyUrl } from "../rclone/commandBuilder";
 import { resolveRcloneBinary } from "../rclone/rcloneBinary";
 import { executeRclone, RcloneRunCallbacks, RunningProcessHandle } from "../rclone/rcloneRunner";
@@ -298,14 +299,14 @@ export class SyncManager {
     this.pushRecentLog({
       timestamp: new Date().toISOString(),
       level: "info",
-      message: `执行命令: ${binary} ${args.join(" ")}`,
+      message: t("log.execCommand", { cmd: `${binary} ${args.join(" ")}` }),
     });
 
     if (normalizedProxy) {
       this.pushRecentLog({
         timestamp: new Date().toISOString(),
         level: "info",
-        message: `使用代理: ${maskProxyUrl(normalizedProxy)}`,
+        message: t("log.usingProxy", { proxy: maskProxyUrl(normalizedProxy) }),
       });
     }
 

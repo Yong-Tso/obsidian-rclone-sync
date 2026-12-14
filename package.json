@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-rclone-sync",
+  "name": "rclone-sync",
   "version": "1.0.0",
-  "description": "Sync your Obsidian vault using rclone with real-time progress, auto-sync, .rcloneignore support, and single-flight queue handling.",
+  "description": "Sync your vault with local rclone (bisync, push, pull), real-time progress, auto-sync, proxy, and .rcloneignore support.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

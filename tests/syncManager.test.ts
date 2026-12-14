@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { setLocaleOverride, t } from "../src/i18n";
 import { RcloneExecutionOutcome, RunningProcessHandle } from "../src/rclone/rcloneRunner";
 import { SyncManager } from "../src/sync/syncManager";
 import { createInitialProgress, DEFAULT_SETTINGS, OverlapEvent, SyncResult } from "../src/types";
@@ -197,7 +198,12 @@ describe("SyncManager single-flight & single-pending-slot behavior", () => {
     await vi.waitFor(() => expect(completions).toHaveLength(1));
 
     const logMessages = completions[0].logs.map((l) => l.message);
-    expect(logMessages).toContain("使用代理: http://alice:***@127.0.0.1:7890");
+    expect(logMessages).toContain("Proxy: http://alice:***@127.0.0.1:7890");
     expect(logMessages.join("\n")).not.toContain("topsecret");
+
+    // Verify i18n locale switching
+    setLocaleOverride("zh");
+    expect(t("log.usingProxy", { proxy: "http://127.0.0.1:7890" })).toBe("使用代理: http://127.0.0.1:7890");
+    setLocaleOverride(null);
   });
 });

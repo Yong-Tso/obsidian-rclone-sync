@@ -29,6 +29,7 @@ A desktop Obsidian plugin that syncs your vault using your local [`rclone`](http
 - **`.rcloneignore` Support**: Uses `.rcloneignore` in your vault root via `--exclude-from`, with a built-in template generator and editor right inside plugin settings
 - **Proxy Support**: Optional HTTP / HTTPS / SOCKS5 proxy configuration passed cleanly to `rclone` via environment variables (credentials are redacted in logs)
 - **Real-Time Progress & Logs**: Parses `rclone --use-json-log` output to display live progress bars, percentage, transferred bytes, file counts, speed, ETA, currently transferring files, and full logs in both the status bar and modal
+- **Bilingual UI (EN / ZH)**: Automatically follows your Obsidian interface language (English default, Simplified Chinese supported)
 - **Single-Flight Lock + Single Pending Queue**: Ensures at most one `rclone` process runs at a time:
   - **Manual trigger while syncing**: Shows current progress notice and queues a single follow-up sync (can be viewed or cancelled from the status bar)
   - **File-change trigger while syncing**: Silently coalesces into the single pending slot so mid-sync edits are never missed
@@ -120,7 +121,7 @@ This generates `main.js` in the repository root.
 
 ### 2. Install into Your Obsidian Vault
 
-Copy the following 3 files into `<YourVault>/.obsidian/plugins/obsidian-rclone-sync/`:
+Copy the following 3 files into `<YourVault>/.obsidian/plugins/rclone-sync/`:
 
 - `main.js`
 - `manifest.json`
@@ -147,7 +148,7 @@ Then open Obsidian → **Settings → Community plugins** and enable **Rclone Sy
 1. Create a `.env.local` file in the project root (gitignored; see `.env.example`) pointing to your test Obsidian vault's plugin directory:
 
    ```bash
-   OBSIDIAN_PLUGIN_DIR=/Users/yourname/Documents/Obsidian/DEV/.obsidian/plugins/obsidian-rclone-sync
+   OBSIDIAN_PLUGIN_DIR=/Users/yourname/Documents/Obsidian/DEV/.obsidian/plugins/rclone-sync
    ```
 
 2. Start watch mode:

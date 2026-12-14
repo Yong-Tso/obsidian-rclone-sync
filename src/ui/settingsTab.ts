@@ -1,4 +1,5 @@
 import { App, Notice, PluginSettingTab, Setting } from "obsidian";
+import { t } from "../i18n";
 import type RcloneSyncPlugin from "../main";
 import { checkRcloneVersion, listRcloneRemotes, resolveRcloneBinary } from "../rclone/rcloneBinary";
 import { ConflictStrategy, NotificationMode, SyncMode } from "../types";
@@ -16,22 +17,20 @@ export class RcloneSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("rclone-settings");
 
-    containerEl.createEl("h2", { text: "Rclone Sync 设置" });
-
     this.renderRcloneSection(containerEl);
     this.renderAutoSyncSection(containerEl);
     this.renderIgnoreSection(containerEl);
   }
 
   private renderRcloneSection(containerEl: HTMLElement): void {
-    containerEl.createEl("h3", { text: "Rclone 配置" });
+    new Setting(containerEl).setName(t("settings.sectionRclone")).setHeading();
 
     new Setting(containerEl)
-      .setName("rclone 可执行文件路径")
-      .setDesc("留空将自动检测常见安装路径（如 /opt/homebrew/bin/rclone 或系统 PATH）。")
+      .setName(t("settings.rclonePathName"))
+      .setDesc(t("settings.rclonePathDesc"))
       .addText((text) =>
         text
-          .setPlaceholder("自动检测")
+          .setPlaceholder(t("settings.rclonePathPlaceholder"))
           .setValue(this.plugin.settings.rclonePath)
           .onChange(async (value) => {
             this.plugin.settings.rclonePath = value.trim();
@@ -39,32 +38,32 @@ export class RcloneSettingTab extends PluginSettingTab {
           }),
       )
       .addButton((btn) =>
-        btn.setButtonText("自动检测").onClick(async () => {
+        btn.setButtonText(t("settings.autoDetectBtn")).onClick(async () => {
           const detected = await resolveRcloneBinary("");
           this.plugin.settings.rclonePath = detected;
           await this.plugin.saveSettings();
-          new Notice(`已检测到 rclone: ${detected}`);
+          new Notice(t("notice.detectedBinary", { path: detected }));
           this.display();
         }),
       )
       .addButton((btn) =>
-        btn.setButtonText("测试").onClick(async () => {
+        btn.setButtonText(t("settings.testBtn")).onClick(async () => {
           try {
             const { binary, version } = await checkRcloneVersion(this.plugin.settings.rclonePath);
-            new Notice(`连接正常：${version}\n路径：${binary}`, 5000);
+            new Notice(t("notice.testSuccess", { version, binary }), 5000);
           } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            new Notice(`检测 rclone 失败：${msg}`, 6000);
+            const error = err instanceof Error ? err.message : String(err);
+            new Notice(t("notice.testFailed", { error }), 6000);
           }
         }),
       );
 
     new Setting(containerEl)
-      .setName("rclone 配置文件路径（可选）")
-      .setDesc("留空则使用 rclone 默认配置（~/.config/rclone/rclone.conf）。")
+      .setName(t("settings.configPathName"))
+      .setDesc(t("settings.configPathDesc"))
       .addText((text) =>
         text
-          .setPlaceholder("使用默认配置")
+          .setPlaceholder(t("settings.configPathPlaceholder"))
           .setValue(this.plugin.settings.rcloneConfigPath)
           .onChange(async (value) => {
             this.plugin.settings.rcloneConfigPath = value.trim();
@@ -75,11 +74,11 @@ export class RcloneSettingTab extends PluginSettingTab {
     const remoteListContainer = containerEl.createDiv({ cls: "rclone-remote-pills is-hidden" });
 
     const remoteSetting = new Setting(containerEl)
-      .setName("远端路径 (Remote Path)")
-      .setDesc("例如：gdrive:Obsidian/MyVault 或 s3:my-bucket/notes")
+      .setName(t("settings.remotePathName"))
+      .setDesc(t("settings.remotePathDesc"))
       .addText((text) =>
         text
-          .setPlaceholder("remote:path/to/vault")
+          .setPlaceholder(t("settings.remotePathPlaceholder"))
           .setValue(this.plugin.settings.remotePath)
           .onChange(async (value) => {
             this.plugin.settings.remotePath = value.trim();
@@ -87,7 +86,7 @@ export class RcloneSettingTab extends PluginSettingTab {
           }),
       )
       .addButton((btn) =>
-        btn.setButtonText("读取可用 Remote").onClick(async () => {
+        btn.setButtonText(t("settings.listRemotesBtn")).onClick(async () => {
           try {
             const remotes = await listRcloneRemotes(
               this.plugin.settings.rclonePath,
@@ -96,12 +95,12 @@ export class RcloneSettingTab extends PluginSettingTab {
             remoteListContainer.empty();
             if (remotes.length === 0) {
               remoteListContainer.addClass("is-hidden");
-              new Notice("未在 rclone 配置中找到任何 Remote，请先运行 rclone config。");
+              new Notice(t("notice.noRemotesFound"));
               return;
             }
             remoteListContainer.removeClass("is-hidden");
             remoteListContainer.createSpan({
-              text: "点击填充前缀：",
+              text: t("settings.clickToFillPrefix"),
               cls: "rclone-remote-pills-label",
             });
             for (const remote of remotes) {
@@ -111,14 +110,14 @@ export class RcloneSettingTab extends PluginSettingTab {
               });
               pill.addEventListener("click", async () => {
                 const vaultName = this.app.vault.getName();
-                this.plugin.settings.remotePath = `${remote}Obsidian/${vaultName}`;
+                this.plugin.settings.remotePath = `${remote}Notes/${vaultName}`;
                 await this.plugin.saveSettings();
                 this.display();
               });
             }
           } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            new Notice(`读取 Remote 列表失败：${msg}`, 6000);
+            const error = err instanceof Error ? err.message : String(err);
+            new Notice(t("notice.listRemotesFailed", { error }), 6000);
           }
         }),
       );
@@ -127,13 +126,13 @@ export class RcloneSettingTab extends PluginSettingTab {
     remoteSetting.settingEl.after(remoteListContainer);
 
     new Setting(containerEl)
-      .setName("同步模式")
-      .setDesc("推荐多设备使用双向同步 (bisync)；单向同步会以源端覆盖目标端。")
+      .setName(t("settings.syncModeName"))
+      .setDesc(t("settings.syncModeDesc"))
       .addDropdown((dd) =>
         dd
-          .addOption("bisync", "双向同步 (rclone bisync)")
-          .addOption("push", "单向推送 (本地 → 远端)")
-          .addOption("pull", "单向拉取 (远端 → 本地)")
+          .addOption("bisync", t("settings.modeBisync"))
+          .addOption("push", t("settings.modePush"))
+          .addOption("pull", t("settings.modePull"))
           .setValue(this.plugin.settings.syncMode)
           .onChange(async (value) => {
             this.plugin.settings.syncMode = value as SyncMode;
@@ -144,17 +143,17 @@ export class RcloneSettingTab extends PluginSettingTab {
 
     if (this.plugin.settings.syncMode === "bisync") {
       new Setting(containerEl)
-        .setName("Bisync 冲突解决策略")
-        .setDesc("两端同时修改同一文件时的保留策略（败者文件会加 .conflict 后缀保留）。")
+        .setName(t("settings.conflictName"))
+        .setDesc(t("settings.conflictDesc"))
         .addDropdown((dd) =>
           dd
-            .addOption("newer", "保留较新修改 (newer) - 推荐")
-            .addOption("older", "保留较旧修改 (older)")
-            .addOption("larger", "保留较大文件 (larger)")
-            .addOption("smaller", "保留较小文件 (smaller)")
-            .addOption("path1", "优先本地 (path1)")
-            .addOption("path2", "优先远端 (path2)")
-            .addOption("none", "不自动裁决（两端均重命名保留）")
+            .addOption("newer", t("settings.conflictNewer"))
+            .addOption("older", t("settings.conflictOlder"))
+            .addOption("larger", t("settings.conflictLarger"))
+            .addOption("smaller", t("settings.conflictSmaller"))
+            .addOption("path1", t("settings.conflictPath1"))
+            .addOption("path2", t("settings.conflictPath2"))
+            .addOption("none", t("settings.conflictNone"))
             .setValue(this.plugin.settings.conflictStrategy)
             .onChange(async (value) => {
               this.plugin.settings.conflictStrategy = value as ConflictStrategy;
@@ -163,10 +162,10 @@ export class RcloneSettingTab extends PluginSettingTab {
         );
 
       new Setting(containerEl)
-        .setName("Bisync 首次初始化 (--resync)")
-        .setDesc("首次启用双向同步、切换远端路径或异常中断需要重建基线时点击执行。")
+        .setName(t("settings.resyncName"))
+        .setDesc(t("settings.resyncDesc"))
         .addButton((btn) =>
-          btn.setButtonText("执行初始化 (--resync)").onClick(() => {
+          btn.setButtonText(t("settings.resyncBtn")).onClick(() => {
             this.plugin.triggerSync("manual", { mode: "bisync", resync: true });
             this.plugin.openProgressModal();
           }),
@@ -174,13 +173,11 @@ export class RcloneSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName("代理地址 (Proxy，可选)")
-      .setDesc(
-        "通过环境变量传给 rclone，支持 http://、https://、socks5://（如 http://127.0.0.1:7890 或 socks5://127.0.0.1:7891）；留空则沿用系统环境。",
-      )
+      .setName(t("settings.proxyName"))
+      .setDesc(t("settings.proxyDesc"))
       .addText((text) =>
         text
-          .setPlaceholder("http://127.0.0.1:7890")
+          .setPlaceholder(t("settings.proxyPlaceholder"))
           .setValue(this.plugin.settings.proxyUrl)
           .onChange(async (value) => {
             this.plugin.settings.proxyUrl = value.trim();
@@ -189,11 +186,11 @@ export class RcloneSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("额外 rclone 参数（可选）")
-      .setDesc("附加到 rclone 命令末尾，例如：--transfers 4 --fast-list")
+      .setName(t("settings.extraArgsName"))
+      .setDesc(t("settings.extraArgsDesc"))
       .addText((text) =>
         text
-          .setPlaceholder("--transfers 4 --fast-list")
+          .setPlaceholder(t("settings.extraArgsPlaceholder"))
           .setValue(this.plugin.settings.extraArgs)
           .onChange(async (value) => {
             this.plugin.settings.extraArgs = value;
@@ -202,8 +199,8 @@ export class RcloneSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("单次同步超时（分钟）")
-      .setDesc("防止网络假死导致同步进程永久挂起，填 0 表示不限制。")
+      .setName(t("settings.timeoutName"))
+      .setDesc(t("settings.timeoutDesc"))
       .addText((text) =>
         text
           .setValue(String(this.plugin.settings.syncTimeoutMinutes))
@@ -218,11 +215,11 @@ export class RcloneSettingTab extends PluginSettingTab {
   }
 
   private renderAutoSyncSection(containerEl: HTMLElement): void {
-    containerEl.createEl("h3", { text: "自动同步与提醒" });
+    new Setting(containerEl).setName(t("settings.sectionAutoSync")).setHeading();
 
     new Setting(containerEl)
-      .setName("启动 Obsidian 时自动同步")
-      .setDesc("打开仓库后延迟数秒自动同步一次。")
+      .setName(t("settings.startupSyncName"))
+      .setDesc(t("settings.startupSyncDesc"))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.autoSyncOnStartup).onChange(async (value) => {
           this.plugin.settings.autoSyncOnStartup = value;
@@ -233,8 +230,8 @@ export class RcloneSettingTab extends PluginSettingTab {
 
     if (this.plugin.settings.autoSyncOnStartup) {
       new Setting(containerEl)
-        .setName("启动同步延迟（秒）")
-        .setDesc("等待插件与索引加载完成后再开始同步。")
+        .setName(t("settings.startupDelayName"))
+        .setDesc(t("settings.startupDelayDesc"))
         .addText((text) =>
           text
             .setValue(String(this.plugin.settings.startupDelaySeconds))
@@ -249,8 +246,8 @@ export class RcloneSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName("定时自动同步")
-      .setDesc("每隔固定分钟数触发一次同步（若上次未结束将静默跳过本次定时）。")
+      .setName(t("settings.intervalSyncName"))
+      .setDesc(t("settings.intervalSyncDesc"))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.autoSyncIntervalEnabled).onChange(async (value) => {
           this.plugin.settings.autoSyncIntervalEnabled = value;
@@ -261,8 +258,8 @@ export class RcloneSettingTab extends PluginSettingTab {
 
     if (this.plugin.settings.autoSyncIntervalEnabled) {
       new Setting(containerEl)
-        .setName("定时同步间隔（分钟）")
-        .setDesc("最小 1 分钟。")
+        .setName(t("settings.intervalMinutesName"))
+        .setDesc(t("settings.intervalMinutesDesc"))
         .addText((text) =>
           text
             .setValue(String(this.plugin.settings.autoSyncIntervalMinutes))
@@ -277,8 +274,8 @@ export class RcloneSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName("文件变更后自动同步（防抖）")
-      .setDesc("编辑/新增/删除笔记后，等待静默一段时间自动同步；若正在同步则自动合并为一次待执行任务。")
+      .setName(t("settings.fileChangeSyncName"))
+      .setDesc(t("settings.fileChangeSyncDesc"))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.autoSyncOnFileChange).onChange(async (value) => {
           this.plugin.settings.autoSyncOnFileChange = value;
@@ -289,8 +286,8 @@ export class RcloneSettingTab extends PluginSettingTab {
 
     if (this.plugin.settings.autoSyncOnFileChange) {
       new Setting(containerEl)
-        .setName("变更防抖延迟（秒）")
-        .setDesc("最后一次修改后等待多少秒触发同步（最小 3 秒）。")
+        .setName(t("settings.debounceSecondsName"))
+        .setDesc(t("settings.debounceSecondsDesc"))
         .addText((text) =>
           text
             .setValue(String(this.plugin.settings.fileChangeDebounceSeconds))
@@ -305,13 +302,13 @@ export class RcloneSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName("同步完成弹窗提醒")
-      .setDesc("重复触发提醒及同步失败提醒始终显示。")
+      .setName(t("settings.notificationName"))
+      .setDesc(t("settings.notificationDesc"))
       .addDropdown((dd) =>
         dd
-          .addOption("manual-and-errors", "仅手动同步与错误时提醒（推荐）")
-          .addOption("all", "所有同步完成均提醒")
-          .addOption("errors-only", "仅错误时提醒")
+          .addOption("manual-and-errors", t("settings.notifyManualErrors"))
+          .addOption("all", t("settings.notifyAll"))
+          .addOption("errors-only", t("settings.notifyErrorsOnly"))
           .setValue(this.plugin.settings.notificationMode)
           .onChange(async (value) => {
             this.plugin.settings.notificationMode = value as NotificationMode;
@@ -321,11 +318,11 @@ export class RcloneSettingTab extends PluginSettingTab {
   }
 
   private renderIgnoreSection(containerEl: HTMLElement): void {
-    containerEl.createEl("h3", { text: "忽略文件 (.rcloneignore)" });
+    new Setting(containerEl).setName(t("settings.sectionIgnore")).setHeading();
 
     new Setting(containerEl)
-      .setName("启用忽略文件 (--exclude-from)")
-      .setDesc("同步时将忽略规则文件传给 rclone。")
+      .setName(t("settings.enableIgnoreName"))
+      .setDesc(t("settings.enableIgnoreDesc"))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.enableIgnoreFile).onChange(async (value) => {
           this.plugin.settings.enableIgnoreFile = value;
@@ -335,8 +332,8 @@ export class RcloneSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("忽略文件路径")
-      .setDesc("相对于 Vault 根目录的文件名（默认 .rcloneignore），也支持绝对路径。")
+      .setName(t("settings.ignoreFileName"))
+      .setDesc(t("settings.ignoreFileDesc"))
       .addText((text) =>
         text
           .setPlaceholder(".rcloneignore")
@@ -351,20 +348,29 @@ export class RcloneSettingTab extends PluginSettingTab {
     const statusRow = editorWrapper.createDiv({ cls: "rclone-ignore-status-row" });
     const pathLabel = statusRow.createSpan({
       cls: "rclone-ignore-path",
-      text: `文件路径：${this.plugin.ignoreManager.getFilePath()}`,
+      text: t("settings.ignorePathLabel", { path: this.plugin.ignoreManager.getFilePath() }),
     });
 
     const toolbar = editorWrapper.createDiv({ cls: "rclone-ignore-toolbar" });
-    const createBtn = toolbar.createEl("button", { text: "创建默认文件", cls: "rclone-btn-small" });
-    const reloadBtn = toolbar.createEl("button", { text: "重新加载", cls: "rclone-btn-small" });
-    const saveBtn = toolbar.createEl("button", { text: "保存忽略规则", cls: "mod-cta rclone-btn-small" });
+    const createBtn = toolbar.createEl("button", {
+      text: t("settings.createDefaultBtn"),
+      cls: "rclone-btn-small",
+    });
+    const reloadBtn = toolbar.createEl("button", {
+      text: t("settings.reloadBtn"),
+      cls: "rclone-btn-small",
+    });
+    const saveBtn = toolbar.createEl("button", {
+      text: t("settings.saveIgnoreBtn"),
+      cls: "mod-cta rclone-btn-small",
+    });
 
     const textarea = editorWrapper.createEl("textarea", {
       cls: "rclone-ignore-textarea",
       attr: {
         rows: "12",
         spellcheck: "false",
-        placeholder: "# 每行一条 rclone 排除规则，例如：\n.obsidian/workspace.json\n.trash/**\n*.tmp",
+        placeholder: t("settings.ignorePlaceholder"),
       },
     });
 
@@ -372,10 +378,10 @@ export class RcloneSettingTab extends PluginSettingTab {
       const content = await this.plugin.ignoreManager.read();
       const absPath = this.plugin.ignoreManager.getFilePath();
       if (content === null) {
-        pathLabel.setText(`文件尚未创建：${absPath}`);
+        pathLabel.setText(t("settings.ignoreNotCreated", { path: absPath }));
         textarea.value = "";
       } else {
-        pathLabel.setText(`已加载：${absPath}`);
+        pathLabel.setText(t("settings.ignoreLoaded", { path: absPath }));
         textarea.value = content;
       }
     };
@@ -385,18 +391,22 @@ export class RcloneSettingTab extends PluginSettingTab {
     createBtn.addEventListener("click", async () => {
       const { path: createdPath, created } = await this.plugin.ignoreManager.ensureExists();
       await loadIgnoreContent();
-      new Notice(created ? `已创建默认忽略文件：${createdPath}` : "忽略文件已存在，已刷新内容。");
+      new Notice(
+        created
+          ? t("notice.ignoreCreated", { path: createdPath })
+          : t("notice.ignoreExistsRefreshed"),
+      );
     });
 
     reloadBtn.addEventListener("click", async () => {
       await loadIgnoreContent();
-      new Notice("已从磁盘重新加载忽略规则");
+      new Notice(t("notice.ignoreReloaded"));
     });
 
     saveBtn.addEventListener("click", async () => {
       const savedPath = await this.plugin.ignoreManager.write(textarea.value);
-      pathLabel.setText(`已保存：${savedPath}`);
-      new Notice(`忽略规则已保存到 ${savedPath}`);
+      pathLabel.setText(t("settings.ignoreSavedLabel", { path: savedPath }));
+      new Notice(t("notice.ignoreSaved", { path: savedPath }));
     });
   }
 }

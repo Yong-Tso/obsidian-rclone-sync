@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { RclonePluginSettings, SyncMode, SyncRunOptions } from "../types";
 
 /**
@@ -121,7 +122,7 @@ export function buildRcloneArgs(params: BuildCommandParams): string[] {
   const remotePath = settings.remotePath.trim();
 
   if (!remotePath) {
-    throw new Error("未配置远端路径（Remote Path），请先在插件设置中填写。");
+    throw new Error(t("error.emptyRemotePath"));
   }
 
   const args: string[] = [];
@@ -143,7 +144,7 @@ export function buildRcloneArgs(params: BuildCommandParams): string[] {
   } else if (mode === "pull") {
     args.push("sync", remotePath, localPath);
   } else {
-    throw new Error(`不支持的同步模式: ${String(mode)}`);
+    throw new Error(t("error.unsupportedMode", { mode: String(mode) }));
   }
 
   if (settings.rcloneConfigPath.trim()) {

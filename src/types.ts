@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 export type SyncMode = "bisync" | "push" | "pull";
 
 export type ConflictStrategy =
@@ -178,6 +180,6 @@ export function createInitialProgress(): SyncProgress {
     eta: null,
     elapsedTime: 0,
     transferring: [],
-    phase: "正在连接远端并扫描变更...",
+    phase: t("phase.connecting"),
   };
 }

@@ -48,7 +48,9 @@
   margin-bottom: 4px;
 }
 
-.rclone-progress-modal .rclone-modal-header h2 {
+.rclone-progress-modal .rclone-modal-title {
+  font-size: var(--font-ui-large);
+  font-weight: 600;
   margin: 0;
 }
 
@@ -233,9 +235,10 @@
   margin-bottom: 6px;
 }
 
-.rclone-log-header h3 {
+.rclone-log-header .rclone-log-title {
   margin: 0;
   font-size: var(--font-ui-medium);
+  font-weight: 600;
 }
 
 .rclone-log-list {

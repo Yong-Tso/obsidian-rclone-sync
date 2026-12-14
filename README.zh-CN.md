@@ -26,6 +26,7 @@
 - **`.rcloneignore` 忽略规则**：在 Vault 根目录使用 `.rcloneignore`（通过 `--exclude-from` 传给 rclone），并支持在插件设置页一键生成默认模板和直接编辑保存
 - **代理支持 (Proxy)**：支持配置 `http://`、`https://`、`socks5://` 代理，通过环境变量安全传给 `rclone`，日志自动脱敏密码
 - **实时同步进度**：解析 rclone JSON 统计日志，在底部状态栏和进度弹窗中实时显示进度条、百分比、已传输字节、文件数、速度、ETA、当前传输文件及完整日志
+- **中英文界面自适应**：自动跟随 Obsidian 界面语言切换英文与简体中文
 - **单飞锁 + 单槽排队合并**：同一时间最多运行一个 rclone 进程；同步未结束时再次触发：
   - **手动触发**：弹出进度提醒，并将请求合并入单一待执行槽位（当前完成后自动再同步一次），点击底部状态栏可随时查看进度、取消排队或中止当前任务
   - **文件变更触发**：静默合并到待执行槽位，确保同步中途产生的新修改不丢失
@@ -117,7 +118,7 @@ npm run build
 
 ### 2. 安装到 Obsidian Vault
 
-将以下 3 个文件复制到你的仓库插件目录 `<你的Vault>/.obsidian/plugins/obsidian-rclone-sync/`：
+将以下 3 个文件复制到你的仓库插件目录 `<你的Vault>/.obsidian/plugins/rclone-sync/`：
 
 - `main.js`
 - `manifest.json`
@@ -144,7 +145,7 @@ npm run build
 1. 在项目根目录创建 `.env.local`（已被 `.gitignore` 忽略，可参考 `.env.example`），指定你的 Obsidian 测试库插件目录：
 
    ```bash
-   OBSIDIAN_PLUGIN_DIR=/Users/yourname/Documents/Obsidian/DEV/.obsidian/plugins/obsidian-rclone-sync
+   OBSIDIAN_PLUGIN_DIR=/Users/yourname/Documents/Obsidian/DEV/.obsidian/plugins/rclone-sync
    ```
 
 2. 启动监听模式：
