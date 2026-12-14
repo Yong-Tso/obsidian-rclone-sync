@@ -1,7 +1,7 @@
 {
   "id": "rclone-sync",
   "name": "Rclone Sync",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minAppVersion": "1.8.7",
   "description": "Sync your vault with local rclone (bisync, push, pull), real-time progress, auto-sync, proxy, and .rcloneignore support.",
   "author": "Yong-Tso",

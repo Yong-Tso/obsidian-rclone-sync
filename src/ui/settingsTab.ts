@@ -2,7 +2,6 @@ import {
   App,
   Notice,
   PluginSettingTab,
-  requireApiVersion,
   Setting,
   SettingDefinitionItem,
   TextComponent,
@@ -19,13 +18,6 @@ import {
 } from "../types";
 
 type SettingKey = keyof RclonePluginSettings;
-
-const VISIBILITY_TRIGGER_KEYS = new Set<SettingKey>([
-  "syncMode",
-  "autoSyncOnStartup",
-  "autoSyncIntervalEnabled",
-  "autoSyncOnFileChange",
-]);
 
 export class RcloneSettingTab extends PluginSettingTab {
   private reloadIgnoreEditorFn: (() => Promise<void>) | null = null;
@@ -355,9 +347,6 @@ export class RcloneSettingTab extends PluginSettingTab {
 
     if (settingKey === "ignoreFileName" && this.reloadIgnoreEditorFn) {
       void this.reloadIgnoreEditorFn();
-    }
-    if (VISIBILITY_TRIGGER_KEYS.has(settingKey) && requireApiVersion("1.13.0")) {
-      this.refreshDomState();
     }
   }
 
