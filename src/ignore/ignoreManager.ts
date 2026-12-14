@@ -22,12 +22,14 @@ ${cleanDir}/workspace-mobile.json
 Thumbs.db
 desktop.ini
 *.tmp
+*.partial
 ~$*
 
 # Git 目录（如仓库同时使用 Git）
 .git/**
 
-# 如不同设备 rclone 路径不同，可取消下方注释以忽略本插件配置：
+# rclone 路径与代理已自动仅存本机，一般无需忽略 data.json；
+# 如需各设备完全独立配置同步策略，可取消下方注释：
 # ${cleanDir}/plugins/rclone-sync/data.json
 `;
   }
@@ -48,12 +50,14 @@ ${cleanDir}/workspace-mobile.json
 Thumbs.db
 desktop.ini
 *.tmp
+*.partial
 ~$*
 
 # Git directory (if vault also uses Git)
 .git/**
 
-# Uncomment below if devices use different rclone executable paths:
+# rclone paths and proxy are already stored per-device locally;
+# uncomment below only if you want completely separate sync settings per device:
 # ${cleanDir}/plugins/rclone-sync/data.json
 `;
 }

@@ -27,7 +27,7 @@ A desktop Obsidian plugin that syncs your vault using your local [`rclone`](http
   - Debounced sync after file edits/creations/deletions/renames (with built-in cooldown to prevent feedback loops after pulling remote changes)
 - **Three Sync Modes**: Bidirectional (`rclone bisync` with `--resilient --recover` and configurable conflict resolution), one-way push (`push`), and one-way pull (`pull`)
 - **`.rcloneignore` Support**: Uses `.rcloneignore` in your vault root via `--exclude-from`, with a built-in template generator and editor right inside plugin settings
-- **Proxy Support**: Optional HTTP / HTTPS / SOCKS5 proxy configuration passed cleanly to `rclone` via environment variables (credentials are redacted in logs)
+- **Proxy Support & Cross-Platform Device Settings**: Optional HTTP / HTTPS / SOCKS5 proxy, `rclone` binary path, and `rclone.conf` path are stored per-device locally (never written to `data.json`), so syncing across macOS, Windows, and Linux never overwrites paths or causes conflicts
 - **Real-Time Progress & Logs**: Parses `rclone --use-json-log` output to display live progress bars, percentage, transferred bytes, file counts, speed, ETA, currently transferring files, and full logs in both the status bar and modal
 - **Bilingual UI (EN / ZH)**: Automatically follows your Obsidian interface language (English default, Simplified Chinese supported)
 - **Single-Flight Lock + Single Pending Queue**: Ensures at most one `rclone` process runs at a time:

@@ -17,12 +17,24 @@ export type SyncState = "idle" | "syncing" | "cancelling";
 
 export type NotificationMode = "all" | "errors-only" | "manual-and-errors";
 
-export interface RclonePluginSettings {
-  /** Path to rclone executable. Empty means auto-detect. */
+/**
+ * Device-specific settings stored locally via Obsidian's vault localStorage
+ * (never written to data.json, avoiding cross-platform path/proxy conflicts).
+ */
+export interface LocalDeviceSettings {
+  /** Path to rclone executable on this device. Empty means auto-detect. */
   rclonePath: string;
-  /** Optional custom rclone.conf path. Empty means rclone default. */
+  /** Optional custom rclone.conf path on this device. Empty means rclone default. */
   rcloneConfigPath: string;
-  /** Remote destination path, e.g. "gdrive:Obsidian/MyVault". */
+  /** Optional proxy URL on this device (e.g. "http://127.0.0.1:7890" or "socks5://127.0.0.1:7891"). */
+  proxyUrl: string;
+}
+
+/**
+ * Vault-shared settings persisted in data.json and safe to sync across devices.
+ */
+export interface SharedPluginSettings {
+  /** Remote destination path, e.g. "gdrive:Notes/MyVault". */
   remotePath: string;
   /** Sync mode: bidirectional (bisync), one-way push, or one-way pull. */
   syncMode: SyncMode;
@@ -32,14 +44,12 @@ export interface RclonePluginSettings {
   ignoreFileName: string;
   /** Whether to pass --exclude-from using ignoreFileName when it exists. */
   enableIgnoreFile: boolean;
-  /** Optional proxy URL for rclone (e.g. "http://127.0.0.1:7890" or "socks5://127.0.0.1:7891"). */
-  proxyUrl: string;
   /** Extra CLI arguments appended to rclone command. */
   extraArgs: string;
   /** Timeout in minutes for a single rclone execution (0 = no timeout). */
   syncTimeoutMinutes: number;
 
-  /** Auto-sync on Obsidian startup. */
+  /** Auto-sync on startup. */
   autoSyncOnStartup: boolean;
   /** Delay in seconds before startup sync runs. */
   startupDelaySeconds: number;
@@ -54,19 +64,24 @@ export interface RclonePluginSettings {
   /** Debounce delay in seconds after last file edit. */
   fileChangeDebounceSeconds: number;
 
-  /** When to display Obsidian Notice popups for sync completion. */
+  /** When to display Notice popups for sync completion. */
   notificationMode: NotificationMode;
 }
 
-export const DEFAULT_SETTINGS: RclonePluginSettings = {
+export type RclonePluginSettings = SharedPluginSettings & LocalDeviceSettings;
+
+export const DEFAULT_LOCAL_SETTINGS: LocalDeviceSettings = {
   rclonePath: "",
   rcloneConfigPath: "",
+  proxyUrl: "",
+};
+
+export const DEFAULT_SHARED_SETTINGS: SharedPluginSettings = {
   remotePath: "",
   syncMode: "bisync",
   conflictStrategy: "newer",
   ignoreFileName: ".rcloneignore",
   enableIgnoreFile: true,
-  proxyUrl: "",
   extraArgs: "",
   syncTimeoutMinutes: 15,
 
@@ -80,6 +95,11 @@ export const DEFAULT_SETTINGS: RclonePluginSettings = {
   fileChangeDebounceSeconds: 30,
 
   notificationMode: "manual-and-errors",
+};
+
+export const DEFAULT_SETTINGS: RclonePluginSettings = {
+  ...DEFAULT_SHARED_SETTINGS,
+  ...DEFAULT_LOCAL_SETTINGS,
 };
 
 export interface TransferringFile {

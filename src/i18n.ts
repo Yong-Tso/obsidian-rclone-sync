@@ -131,13 +131,13 @@ const EN = {
   // Settings Tab
   "settings.sectionRclone": "Rclone configuration",
   "settings.rclonePathName": "Rclone executable path",
-  "settings.rclonePathDesc": "Leave empty to auto-detect common locations (such as /opt/homebrew/bin/rclone or PATH).",
+  "settings.rclonePathDesc": "Stored on this device only (not synced). Leave empty to auto-detect common locations (such as /opt/homebrew/bin/rclone or PATH).",
   "settings.rclonePathPlaceholder": "Auto-detect",
   "settings.autoDetectBtn": "Auto-detect",
   "settings.testBtn": "Test",
 
   "settings.configPathName": "Rclone config file path (optional)",
-  "settings.configPathDesc": "Leave empty to use the default rclone config (~/.config/rclone/rclone.conf).",
+  "settings.configPathDesc": "Stored on this device only (not synced). Leave empty to use the default rclone config (~/.config/rclone/rclone.conf).",
   "settings.configPathPlaceholder": "Use default config",
 
   "settings.remotePathName": "Remote path",
@@ -167,7 +167,7 @@ const EN = {
   "settings.resyncBtn": "Run --resync",
 
   "settings.proxyName": "Proxy URL (optional)",
-  "settings.proxyDesc": "Passed to rclone via environment variables. Supports http://, https://, socks5:// (e.g. http://127.0.0.1:7890). Leave empty to inherit system environment.",
+  "settings.proxyDesc": "Stored on this device only (not synced). Passed to rclone via environment variables; supports http://, https://, socks5:// (e.g. http://127.0.0.1:7890). Leave empty to inherit system environment.",
   "settings.proxyPlaceholder": "http://127.0.0.1:7890",
 
   "settings.extraArgsName": "Extra rclone arguments (optional)",
@@ -347,13 +347,13 @@ const ZH: Record<TranslationKey, string> = {
   // Settings Tab
   "settings.sectionRclone": "Rclone 配置",
   "settings.rclonePathName": "rclone 可执行文件路径",
-  "settings.rclonePathDesc": "留空将自动检测常见安装路径（如 /opt/homebrew/bin/rclone 或系统 PATH）。",
+  "settings.rclonePathDesc": "仅保存在本机（不会随 data.json 同步）。留空将自动检测常见安装路径（如 /opt/homebrew/bin/rclone 或系统 PATH）。",
   "settings.rclonePathPlaceholder": "自动检测",
   "settings.autoDetectBtn": "自动检测",
   "settings.testBtn": "测试",
 
   "settings.configPathName": "rclone 配置文件路径（可选）",
-  "settings.configPathDesc": "留空则使用 rclone 默认配置（~/.config/rclone/rclone.conf）。",
+  "settings.configPathDesc": "仅保存在本机（不会随 data.json 同步）。留空则使用 rclone 默认配置（~/.config/rclone/rclone.conf）。",
   "settings.configPathPlaceholder": "使用默认配置",
 
   "settings.remotePathName": "远端路径",
@@ -383,7 +383,7 @@ const ZH: Record<TranslationKey, string> = {
   "settings.resyncBtn": "执行初始化 (--resync)",
 
   "settings.proxyName": "代理地址 (Proxy，可选)",
-  "settings.proxyDesc": "通过环境变量传给 rclone，支持 http://、https://、socks5://（如 http://127.0.0.1:7890）；留空则沿用系统环境。",
+  "settings.proxyDesc": "仅保存在本机（不会随 data.json 同步）。通过环境变量传给 rclone，支持 http://、https://、socks5://（如 http://127.0.0.1:7890）；留空则沿用系统环境。",
   "settings.proxyPlaceholder": "http://127.0.0.1:7890",
 
   "settings.extraArgsName": "额外 rclone 参数（可选）",

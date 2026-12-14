@@ -2,10 +2,16 @@ import { FileSystemAdapter, getLanguage, Notice, Plugin, TAbstractFile } from "o
 import { initLocaleFromLanguage, t } from "./i18n";
 import { IgnoreManager } from "./ignore/ignoreManager";
 import { formatDuration, formatSpeed } from "./rclone/progressParser";
+import {
+  DEVICE_SETTINGS_STORAGE_KEY,
+  mergeLoadedSettings,
+  splitSettings,
+} from "./settingsStore";
 import { AutoSyncScheduler } from "./sync/autoSyncScheduler";
 import { SyncManager } from "./sync/syncManager";
 import {
   DEFAULT_SETTINGS,
+  LocalDeviceSettings,
   OverlapEvent,
   RclonePluginSettings,
   SyncResult,
@@ -157,12 +163,23 @@ export default class RcloneSyncPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    const loaded = (await this.loadData()) as Partial<RclonePluginSettings> | null;
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+    const rawShared = (await this.loadData()) as Partial<RclonePluginSettings> | null;
+    const rawLocal = this.app.loadLocalStorage(
+      DEVICE_SETTINGS_STORAGE_KEY,
+    ) as Partial<LocalDeviceSettings> | null;
+
+    const { settings, migratedLegacyLocalFields } = mergeLoadedSettings(rawShared, rawLocal);
+    this.settings = settings;
+
+    if (migratedLegacyLocalFields) {
+      await this.saveSettings();
+    }
   }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    const { shared, local } = splitSettings(this.settings);
+    this.app.saveLocalStorage(DEVICE_SETTINGS_STORAGE_KEY, local);
+    await this.saveData(shared);
     this.scheduler?.reconfigure();
   }
 
