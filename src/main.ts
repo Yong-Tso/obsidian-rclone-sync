@@ -1,5 +1,5 @@
-import { FileSystemAdapter, Notice, Plugin, TAbstractFile } from "obsidian";
-import { t } from "./i18n";
+import { FileSystemAdapter, getLanguage, Notice, Plugin, TAbstractFile } from "obsidian";
+import { initLocaleFromLanguage, t } from "./i18n";
 import { IgnoreManager } from "./ignore/ignoreManager";
 import { formatDuration, formatSpeed } from "./rclone/progressParser";
 import { AutoSyncScheduler } from "./sync/autoSyncScheduler";
@@ -26,11 +26,13 @@ export default class RcloneSyncPlugin extends Plugin {
   private unsubscribeSync: (() => void) | null = null;
 
   async onload(): Promise<void> {
+    initLocaleFromLanguage(getLanguage());
     await this.loadSettings();
 
     this.ignoreManager = new IgnoreManager(
       () => this.getVaultBasePath(),
       () => this.settings.ignoreFileName,
+      () => this.app.vault.configDir,
     );
 
     this.syncManager = new SyncManager({
@@ -39,7 +41,11 @@ export default class RcloneSyncPlugin extends Plugin {
       getIgnoreFilePath: () => this.ignoreManager.getExistingPath(),
     });
 
-    this.scheduler = new AutoSyncScheduler(() => this.settings, this.syncManager);
+    this.scheduler = new AutoSyncScheduler(
+      () => this.settings,
+      this.syncManager,
+      () => this.app.vault.configDir,
+    );
 
     // Ribbon button for manual sync
     this.ribbonIconEl = this.addRibbonIcon("refresh-cw", t("ribbon.syncNow"), () => {
@@ -151,7 +157,8 @@ export default class RcloneSyncPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const loaded = (await this.loadData()) as Partial<RclonePluginSettings> | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
   }
 
   async saveSettings(): Promise<void> {

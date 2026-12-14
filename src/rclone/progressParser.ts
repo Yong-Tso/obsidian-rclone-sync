@@ -1,8 +1,7 @@
 import { t } from "../i18n";
 import { SyncLogEntry, SyncProgress, TransferringFile } from "../types";
 
-// eslint-disable-next-line no-control-regex
-const ANSI_REGEX = /\u001b\[[0-9;]*[a-zA-Z]/g;
+const ANSI_REGEX = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*[a-zA-Z]`, "g");
 
 export function stripAnsi(input: string): string {
   return input.replace(ANSI_REGEX, "");

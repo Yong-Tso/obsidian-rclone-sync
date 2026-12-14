@@ -108,11 +108,13 @@ export class RcloneSettingTab extends PluginSettingTab {
                 text: remote,
                 cls: "rclone-btn-small",
               });
-              pill.addEventListener("click", async () => {
-                const vaultName = this.app.vault.getName();
-                this.plugin.settings.remotePath = `${remote}Notes/${vaultName}`;
-                await this.plugin.saveSettings();
-                this.display();
+              pill.addEventListener("click", () => {
+                void (async () => {
+                  const vaultName = this.app.vault.getName();
+                  this.plugin.settings.remotePath = `${remote}Notes/${vaultName}`;
+                  await this.plugin.saveSettings();
+                  this.display();
+                })();
               });
             }
           } catch (err) {
@@ -370,7 +372,7 @@ export class RcloneSettingTab extends PluginSettingTab {
       attr: {
         rows: "12",
         spellcheck: "false",
-        placeholder: t("settings.ignorePlaceholder"),
+        placeholder: t("settings.ignorePlaceholder", { configDir: this.app.vault.configDir }),
       },
     });
 
@@ -388,25 +390,31 @@ export class RcloneSettingTab extends PluginSettingTab {
 
     void loadIgnoreContent();
 
-    createBtn.addEventListener("click", async () => {
-      const { path: createdPath, created } = await this.plugin.ignoreManager.ensureExists();
-      await loadIgnoreContent();
-      new Notice(
-        created
-          ? t("notice.ignoreCreated", { path: createdPath })
-          : t("notice.ignoreExistsRefreshed"),
-      );
+    createBtn.addEventListener("click", () => {
+      void (async () => {
+        const { path: createdPath, created } = await this.plugin.ignoreManager.ensureExists();
+        await loadIgnoreContent();
+        new Notice(
+          created
+            ? t("notice.ignoreCreated", { path: createdPath })
+            : t("notice.ignoreExistsRefreshed"),
+        );
+      })();
     });
 
-    reloadBtn.addEventListener("click", async () => {
-      await loadIgnoreContent();
-      new Notice(t("notice.ignoreReloaded"));
+    reloadBtn.addEventListener("click", () => {
+      void (async () => {
+        await loadIgnoreContent();
+        new Notice(t("notice.ignoreReloaded"));
+      })();
     });
 
-    saveBtn.addEventListener("click", async () => {
-      const savedPath = await this.plugin.ignoreManager.write(textarea.value);
-      pathLabel.setText(t("settings.ignoreSavedLabel", { path: savedPath }));
-      new Notice(t("notice.ignoreSaved", { path: savedPath }));
+    saveBtn.addEventListener("click", () => {
+      void (async () => {
+        const savedPath = await this.plugin.ignoreManager.write(textarea.value);
+        pathLabel.setText(t("settings.ignoreSavedLabel", { path: savedPath }));
+        new Notice(t("notice.ignoreSaved", { path: savedPath }));
+      })();
     });
   }
 }

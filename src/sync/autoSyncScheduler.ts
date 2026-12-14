@@ -7,11 +7,12 @@ const POST_SYNC_COOLDOWN_MS = 3_000;
  * Checks whether a vault-relative file path is noisy internal state that should not
  * trigger debounced file-change auto-syncs.
  */
-export function isNoisyVaultPath(relativePath: string): boolean {
+export function isNoisyVaultPath(relativePath: string, configDir: string): boolean {
   const normalized = relativePath.replace(/\\/g, "/");
+  const cleanConfigDir = configDir.replace(/\\/g, "/").replace(/\/+$/, "");
   return (
-    normalized === ".obsidian/workspace.json" ||
-    normalized === ".obsidian/workspace-mobile.json" ||
+    normalized === `${cleanConfigDir}/workspace.json` ||
+    normalized === `${cleanConfigDir}/workspace-mobile.json` ||
     normalized.startsWith(".trash/") ||
     normalized.endsWith("/.DS_Store") ||
     normalized === ".DS_Store"
@@ -19,14 +20,15 @@ export function isNoisyVaultPath(relativePath: string): boolean {
 }
 
 export class AutoSyncScheduler {
-  private startupTimer: ReturnType<typeof setTimeout> | null = null;
-  private intervalTimer: ReturnType<typeof setInterval> | null = null;
-  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private startupTimer: number | null = null;
+  private intervalTimer: number | null = null;
+  private debounceTimer: number | null = null;
   private disposed = false;
 
   constructor(
     private readonly getSettings: () => RclonePluginSettings,
     private readonly syncManager: SyncManager,
+    private readonly getConfigDir: () => string,
   ) {}
 
   /**
@@ -41,7 +43,7 @@ export class AutoSyncScheduler {
 
     if (settings.autoSyncOnStartup && settings.remotePath.trim()) {
       const delayMs = Math.max(1, settings.startupDelaySeconds) * 1000;
-      this.startupTimer = setTimeout(() => {
+      this.startupTimer = window.setTimeout(() => {
         this.startupTimer = null;
         if (!this.disposed && this.getSettings().remotePath.trim()) {
           this.syncManager.requestSync("startup");
@@ -60,8 +62,8 @@ export class AutoSyncScheduler {
     const settings = this.getSettings();
     this.scheduleInterval(settings);
 
-    if (!settings.autoSyncOnFileChange && this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
+    if (!settings.autoSyncOnFileChange && this.debounceTimer !== null) {
+      window.clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
     }
   }
@@ -77,7 +79,7 @@ export class AutoSyncScheduler {
     if (!settings.autoSyncOnFileChange || !settings.remotePath.trim()) {
       return;
     }
-    if (isNoisyVaultPath(relativePath)) {
+    if (isNoisyVaultPath(relativePath, this.getConfigDir())) {
       return;
     }
 
@@ -96,12 +98,12 @@ export class AutoSyncScheduler {
       return;
     }
 
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
+    if (this.debounceTimer !== null) {
+      window.clearTimeout(this.debounceTimer);
     }
 
     const delayMs = Math.max(3, settings.fileChangeDebounceSeconds) * 1000;
-    this.debounceTimer = setTimeout(() => {
+    this.debounceTimer = window.setTimeout(() => {
       this.debounceTimer = null;
       if (!this.disposed && this.getSettings().autoSyncOnFileChange) {
         this.syncManager.requestSync("file-change");
@@ -111,30 +113,30 @@ export class AutoSyncScheduler {
 
   dispose(): void {
     this.disposed = true;
-    if (this.startupTimer) {
-      clearTimeout(this.startupTimer);
+    if (this.startupTimer !== null) {
+      window.clearTimeout(this.startupTimer);
       this.startupTimer = null;
     }
-    if (this.intervalTimer) {
-      clearInterval(this.intervalTimer);
+    if (this.intervalTimer !== null) {
+      window.clearInterval(this.intervalTimer);
       this.intervalTimer = null;
     }
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
+    if (this.debounceTimer !== null) {
+      window.clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
     }
   }
 
   private scheduleInterval(settings: RclonePluginSettings): void {
-    if (this.intervalTimer) {
-      clearInterval(this.intervalTimer);
+    if (this.intervalTimer !== null) {
+      window.clearInterval(this.intervalTimer);
       this.intervalTimer = null;
     }
     if (!settings.autoSyncIntervalEnabled || settings.autoSyncIntervalMinutes <= 0) {
       return;
     }
     const intervalMs = Math.max(1, settings.autoSyncIntervalMinutes) * 60 * 1000;
-    this.intervalTimer = setInterval(() => {
+    this.intervalTimer = window.setInterval(() => {
       if (!this.disposed && this.getSettings().remotePath.trim()) {
         this.syncManager.requestSync("interval");
       }

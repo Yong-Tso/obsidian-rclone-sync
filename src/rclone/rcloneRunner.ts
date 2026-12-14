@@ -44,8 +44,8 @@ export function executeRclone(
   let needsBisyncResync = false;
   let lastErrorMessage: string | undefined;
   let child: ChildProcess | null = null;
-  let killGraceTimer: ReturnType<typeof setTimeout> | null = null;
-  let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  let killGraceTimer: number | null = null;
+  let timeoutTimer: number | null = null;
 
   const pushLog = (entry: SyncLogEntry): void => {
     logs.push(entry);
@@ -93,7 +93,7 @@ export function executeRclone(
     } catch {
       // Ignore if already dead
     }
-    killGraceTimer = setTimeout(() => {
+    killGraceTimer = window.setTimeout(() => {
       if (child && child.exitCode === null) {
         try {
           child.kill("SIGKILL");
@@ -141,7 +141,7 @@ export function executeRclone(
     }
 
     if (options.timeoutMs && options.timeoutMs > 0) {
-      timeoutTimer = setTimeout(() => {
+      timeoutTimer = window.setTimeout(() => {
         timedOut = true;
         pushLog({
           timestamp: new Date().toISOString(),
@@ -156,12 +156,12 @@ export function executeRclone(
     child.stderr?.on("data", (chunk: Buffer) => handleChunkLines(stderrBuf, chunk));
 
     const cleanupTimers = (): void => {
-      if (timeoutTimer) {
-        clearTimeout(timeoutTimer);
+      if (timeoutTimer !== null) {
+        window.clearTimeout(timeoutTimer);
         timeoutTimer = null;
       }
-      if (killGraceTimer) {
-        clearTimeout(killGraceTimer);
+      if (killGraceTimer !== null) {
+        window.clearTimeout(killGraceTimer);
         killGraceTimer = null;
       }
     };

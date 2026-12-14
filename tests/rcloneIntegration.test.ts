@@ -36,6 +36,7 @@ describe("real rclone integration (local filesystem)", () => {
     const ignoreManager = new IgnoreManager(
       () => localDir,
       () => ".rcloneignore",
+      () => ".vault-config",
     );
     await ignoreManager.ensureExists();
     await writeFile(path.join(localDir, "hello.md"), "# Hello Obsidian\n", "utf8");

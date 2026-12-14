@@ -211,7 +211,7 @@ const EN = {
   "settings.createDefaultBtn": "Create default",
   "settings.reloadBtn": "Reload",
   "settings.saveIgnoreBtn": "Save rules",
-  "settings.ignorePlaceholder": "# One rclone exclude pattern per line, e.g.:\n.obsidian/workspace.json\n.trash/**\n*.tmp",
+  "settings.ignorePlaceholder": "# One rclone exclude pattern per line, e.g.:\n{configDir}/workspace.json\n.trash/**\n*.tmp",
 } as const;
 
 export type TranslationKey = keyof typeof EN;
@@ -427,7 +427,7 @@ const ZH: Record<TranslationKey, string> = {
   "settings.createDefaultBtn": "创建默认文件",
   "settings.reloadBtn": "重新加载",
   "settings.saveIgnoreBtn": "保存忽略规则",
-  "settings.ignorePlaceholder": "# 每行一条 rclone 排除规则，例如：\n.obsidian/workspace.json\n.trash/**\n*.tmp",
+  "settings.ignorePlaceholder": "# 每行一条 rclone 排除规则，例如：\n{configDir}/workspace.json\n.trash/**\n*.tmp",
 };
 
 const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = {
@@ -435,29 +435,19 @@ const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = {
   zh: ZH,
 };
 
+let activeLocale: Locale = "en";
 let overrideLocale: Locale | null = null;
+
+export function initLocaleFromLanguage(language: string): void {
+  activeLocale = language.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
 
 export function setLocaleOverride(locale: Locale | null): void {
   overrideLocale = locale;
 }
 
 export function detectLocale(): Locale {
-  if (overrideLocale) {
-    return overrideLocale;
-  }
-  try {
-    const win = globalThis as {
-      localStorage?: { getItem?: (key: string) => string | null };
-      moment?: { locale?: () => string };
-    };
-    const raw = (win.localStorage?.getItem?.("language") || win.moment?.locale?.() || "").toLowerCase();
-    if (raw.startsWith("zh")) {
-      return "zh";
-    }
-  } catch {
-    // Fallback to English in headless / test environments
-  }
-  return "en";
+  return overrideLocale ?? activeLocale;
 }
 
 export function t(key: TranslationKey, vars?: Record<string, string | number>): string {

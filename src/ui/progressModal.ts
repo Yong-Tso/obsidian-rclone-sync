@@ -19,7 +19,7 @@ const TRIGGER_KEYS: Record<SyncTrigger, TranslationKey> = {
 
 export class SyncProgressModal extends Modal {
   private unsubscribe: (() => void) | null = null;
-  private elapsedTimer: ReturnType<typeof setInterval> | null = null;
+  private elapsedTimer: number | null = null;
 
   private statusBadgeEl!: HTMLElement;
   private metaEl!: HTMLElement;
@@ -111,7 +111,7 @@ export class SyncProgressModal extends Modal {
       onSyncComplete: () => this.renderStateAndControls(),
     });
 
-    this.elapsedTimer = setInterval(() => {
+    this.elapsedTimer = window.setInterval(() => {
       const run = this.syncManager.getCurrentRun();
       if (run) {
         this.renderProgress(run.progress);
@@ -122,8 +122,8 @@ export class SyncProgressModal extends Modal {
   onClose(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
-    if (this.elapsedTimer) {
-      clearInterval(this.elapsedTimer);
+    if (this.elapsedTimer !== null) {
+      window.clearInterval(this.elapsedTimer);
       this.elapsedTimer = null;
     }
     this.contentEl.empty();
@@ -204,7 +204,7 @@ export class SyncProgressModal extends Modal {
       this.phaseEl.setText(t("phase.ready"));
       this.pctEl.setText("-");
       this.progressFillEl.removeClass("is-indeterminate");
-      this.progressFillEl.style.width = "0%";
+      this.progressFillEl.setCssProps({ "--rclone-progress-width": "0%" });
       this.statsBytesEl.setText("0 B");
       this.statsFilesEl.setText("0");
       this.statsSpeedEl.setText("-");
@@ -294,15 +294,14 @@ export class SyncProgressModal extends Modal {
 
     if (progress.percentage !== null) {
       this.progressFillEl.removeClass("is-indeterminate");
-      this.progressFillEl.style.width = `${progress.percentage}%`;
+      this.progressFillEl.setCssProps({ "--rclone-progress-width": `${progress.percentage}%` });
       this.pctEl.setText(`${progress.percentage}%`);
     } else if (isSyncing) {
       this.progressFillEl.addClass("is-indeterminate");
-      this.progressFillEl.style.width = "35%";
       this.pctEl.setText(t("phase.scanningShort"));
     } else {
       this.progressFillEl.removeClass("is-indeterminate");
-      this.progressFillEl.style.width = "0%";
+      this.progressFillEl.setCssProps({ "--rclone-progress-width": "0%" });
       this.pctEl.setText("-");
     }
 

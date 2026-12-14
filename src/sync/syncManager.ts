@@ -63,7 +63,7 @@ export class SyncManager {
   private lastResult: SyncResult | null = null;
   private recentLogs: SyncLogEntry[] = [];
   private runCounter = 0;
-  private followUpTimer: ReturnType<typeof setTimeout> | null = null;
+  private followUpTimer: number | null = null;
   private disposed = false;
   private listeners = new Set<SyncManagerListener>();
   private lastSyncFinishedAt = 0;
@@ -179,8 +179,8 @@ export class SyncManager {
     }
 
     // Cancel any scheduled follow-up timer since we're starting immediately
-    if (this.followUpTimer) {
-      clearTimeout(this.followUpTimer);
+    if (this.followUpTimer !== null) {
+      window.clearTimeout(this.followUpTimer);
       this.followUpTimer = null;
     }
 
@@ -210,8 +210,8 @@ export class SyncManager {
   }
 
   clearPendingSync(): boolean {
-    if (this.followUpTimer) {
-      clearTimeout(this.followUpTimer);
+    if (this.followUpTimer !== null) {
+      window.clearTimeout(this.followUpTimer);
       this.followUpTimer = null;
     }
     if (!this.pendingRequest) {
@@ -375,7 +375,7 @@ export class SyncManager {
       this.pendingRequest = null;
       this.emitStateChange();
 
-      this.followUpTimer = setTimeout(() => {
+      this.followUpTimer = window.setTimeout(() => {
         this.followUpTimer = null;
         if (!this.disposed && this.state === "idle") {
           void this.startRun(next.trigger, next.options);
