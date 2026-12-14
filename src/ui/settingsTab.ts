@@ -1,10 +1,34 @@
-import { App, Notice, PluginSettingTab, Setting } from "obsidian";
+import {
+  App,
+  Notice,
+  PluginSettingTab,
+  Setting,
+  SettingDefinitionItem,
+  TextComponent,
+} from "obsidian";
 import { t } from "../i18n";
 import type RcloneSyncPlugin from "../main";
 import { checkRcloneVersion, listRcloneRemotes, resolveRcloneBinary } from "../rclone/rcloneBinary";
-import { ConflictStrategy, NotificationMode, SyncMode } from "../types";
+import {
+  ConflictStrategy,
+  DEFAULT_SETTINGS,
+  NotificationMode,
+  RclonePluginSettings,
+  SyncMode,
+} from "../types";
+
+type SettingKey = keyof RclonePluginSettings;
+
+const VISIBILITY_TRIGGER_KEYS = new Set<SettingKey>([
+  "syncMode",
+  "autoSyncOnStartup",
+  "autoSyncIntervalEnabled",
+  "autoSyncOnFileChange",
+]);
 
 export class RcloneSettingTab extends PluginSettingTab {
+  private reloadIgnoreEditorFn: (() => Promise<void>) | null = null;
+
   constructor(
     app: App,
     private readonly plugin: RcloneSyncPlugin,
@@ -12,38 +36,368 @@ export class RcloneSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  /**
+   * Declarative settings API (Obsidian 1.13.0+) for native settings search and rendering.
+   */
+  getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+    return [
+      {
+        type: "group",
+        id: "rclone-config",
+        heading: t("settings.sectionRclone"),
+        items: [
+          {
+            id: "rclonePath",
+            name: t("settings.rclonePathName"),
+            desc: t("settings.rclonePathDesc"),
+            aliases: ["rclone", "binary", "executable", "path"],
+            render: (setting) => {
+              this.configureRclonePathSetting(setting);
+            },
+          },
+          {
+            name: t("settings.configPathName"),
+            desc: t("settings.configPathDesc"),
+            aliases: ["rclone.conf", "config"],
+            control: {
+              type: "text",
+              key: "rcloneConfigPath",
+              placeholder: t("settings.configPathPlaceholder"),
+              defaultValue: DEFAULT_SETTINGS.rcloneConfigPath,
+            },
+          },
+          {
+            id: "remotePath",
+            name: t("settings.remotePathName"),
+            desc: t("settings.remotePathDesc"),
+            aliases: ["remote", "cloud", "destination"],
+            render: (setting) => {
+              this.configureRemotePathSetting(setting);
+            },
+          },
+          {
+            name: t("settings.syncModeName"),
+            desc: t("settings.syncModeDesc"),
+            aliases: ["bisync", "push", "pull", "mode"],
+            control: {
+              type: "dropdown",
+              key: "syncMode",
+              defaultValue: DEFAULT_SETTINGS.syncMode,
+              options: {
+                bisync: t("settings.modeBisync"),
+                push: t("settings.modePush"),
+                pull: t("settings.modePull"),
+              },
+            },
+          },
+          {
+            name: t("settings.conflictName"),
+            desc: t("settings.conflictDesc"),
+            aliases: ["conflict", "bisync"],
+            visible: () => this.plugin.settings.syncMode === "bisync",
+            control: {
+              type: "dropdown",
+              key: "conflictStrategy",
+              defaultValue: DEFAULT_SETTINGS.conflictStrategy,
+              options: {
+                newer: t("settings.conflictNewer"),
+                older: t("settings.conflictOlder"),
+                larger: t("settings.conflictLarger"),
+                smaller: t("settings.conflictSmaller"),
+                path1: t("settings.conflictPath1"),
+                path2: t("settings.conflictPath2"),
+                none: t("settings.conflictNone"),
+              },
+            },
+          },
+          {
+            id: "bisyncResync",
+            name: t("settings.resyncName"),
+            desc: t("settings.resyncDesc"),
+            aliases: ["resync", "initialize", "baseline"],
+            visible: () => this.plugin.settings.syncMode === "bisync",
+            render: (setting) => {
+              setting.addButton((btn) =>
+                btn.setButtonText(t("settings.resyncBtn")).onClick(() => {
+                  this.plugin.triggerSync("manual", { mode: "bisync", resync: true });
+                  this.plugin.openProgressModal();
+                }),
+              );
+            },
+          },
+          {
+            name: t("settings.proxyName"),
+            desc: t("settings.proxyDesc"),
+            aliases: ["proxy", "http", "socks5"],
+            control: {
+              type: "text",
+              key: "proxyUrl",
+              placeholder: t("settings.proxyPlaceholder"),
+              defaultValue: DEFAULT_SETTINGS.proxyUrl,
+            },
+          },
+          {
+            name: t("settings.extraArgsName"),
+            desc: t("settings.extraArgsDesc"),
+            aliases: ["args", "flags", "cli"],
+            control: {
+              type: "text",
+              key: "extraArgs",
+              placeholder: t("settings.extraArgsPlaceholder"),
+              defaultValue: DEFAULT_SETTINGS.extraArgs,
+            },
+          },
+          {
+            name: t("settings.timeoutName"),
+            desc: t("settings.timeoutDesc"),
+            aliases: ["timeout", "minutes"],
+            control: {
+              type: "number",
+              key: "syncTimeoutMinutes",
+              min: 0,
+              step: 1,
+              defaultValue: DEFAULT_SETTINGS.syncTimeoutMinutes,
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
+        id: "auto-sync",
+        heading: t("settings.sectionAutoSync"),
+        items: [
+          {
+            name: t("settings.startupSyncName"),
+            desc: t("settings.startupSyncDesc"),
+            aliases: ["startup", "auto"],
+            control: {
+              type: "toggle",
+              key: "autoSyncOnStartup",
+              defaultValue: DEFAULT_SETTINGS.autoSyncOnStartup,
+            },
+          },
+          {
+            name: t("settings.startupDelayName"),
+            desc: t("settings.startupDelayDesc"),
+            visible: () => this.plugin.settings.autoSyncOnStartup,
+            control: {
+              type: "number",
+              key: "startupDelaySeconds",
+              min: 1,
+              step: 1,
+              defaultValue: DEFAULT_SETTINGS.startupDelaySeconds,
+            },
+          },
+          {
+            name: t("settings.intervalSyncName"),
+            desc: t("settings.intervalSyncDesc"),
+            aliases: ["interval", "schedule", "timer"],
+            control: {
+              type: "toggle",
+              key: "autoSyncIntervalEnabled",
+              defaultValue: DEFAULT_SETTINGS.autoSyncIntervalEnabled,
+            },
+          },
+          {
+            name: t("settings.intervalMinutesName"),
+            desc: t("settings.intervalMinutesDesc"),
+            visible: () => this.plugin.settings.autoSyncIntervalEnabled,
+            control: {
+              type: "number",
+              key: "autoSyncIntervalMinutes",
+              min: 1,
+              step: 1,
+              defaultValue: DEFAULT_SETTINGS.autoSyncIntervalMinutes,
+            },
+          },
+          {
+            name: t("settings.fileChangeSyncName"),
+            desc: t("settings.fileChangeSyncDesc"),
+            aliases: ["debounce", "watch", "file"],
+            control: {
+              type: "toggle",
+              key: "autoSyncOnFileChange",
+              defaultValue: DEFAULT_SETTINGS.autoSyncOnFileChange,
+            },
+          },
+          {
+            name: t("settings.debounceSecondsName"),
+            desc: t("settings.debounceSecondsDesc"),
+            visible: () => this.plugin.settings.autoSyncOnFileChange,
+            control: {
+              type: "number",
+              key: "fileChangeDebounceSeconds",
+              min: 3,
+              step: 1,
+              defaultValue: DEFAULT_SETTINGS.fileChangeDebounceSeconds,
+            },
+          },
+          {
+            name: t("settings.notificationName"),
+            desc: t("settings.notificationDesc"),
+            aliases: ["notice", "notification"],
+            control: {
+              type: "dropdown",
+              key: "notificationMode",
+              defaultValue: DEFAULT_SETTINGS.notificationMode,
+              options: {
+                "manual-and-errors": t("settings.notifyManualErrors"),
+                all: t("settings.notifyAll"),
+                "errors-only": t("settings.notifyErrorsOnly"),
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
+        id: "ignore-file",
+        heading: t("settings.sectionIgnore"),
+        items: [
+          {
+            name: t("settings.enableIgnoreName"),
+            desc: t("settings.enableIgnoreDesc"),
+            aliases: ["ignore", "exclude", "rcloneignore"],
+            control: {
+              type: "toggle",
+              key: "enableIgnoreFile",
+              defaultValue: DEFAULT_SETTINGS.enableIgnoreFile,
+            },
+          },
+          {
+            name: t("settings.ignoreFileName"),
+            desc: t("settings.ignoreFileDesc"),
+            aliases: ["rcloneignore", "exclude"],
+            control: {
+              type: "text",
+              key: "ignoreFileName",
+              placeholder: ".rcloneignore",
+              defaultValue: DEFAULT_SETTINGS.ignoreFileName,
+            },
+          },
+          {
+            id: "ignoreEditor",
+            name: t("settings.ignoreEditorName"),
+            desc: t("settings.ignoreEditorDesc"),
+            aliases: ["rcloneignore", "rules", "exclude"],
+            render: (setting) => {
+              setting.settingEl.addClass("rclone-ignore-setting-row");
+              this.renderIgnoreEditorInto(setting.controlEl);
+              return () => {
+                this.reloadIgnoreEditorFn = null;
+              };
+            },
+          },
+        ],
+      },
+    ];
+  }
+
+  getControlValue(key: string): unknown {
+    return this.plugin.settings[key as SettingKey];
+  }
+
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    const settingKey = key as SettingKey;
+    switch (settingKey) {
+      case "rclonePath":
+      case "rcloneConfigPath":
+      case "remotePath":
+      case "proxyUrl":
+        this.plugin.settings[settingKey] = typeof value === "string" ? value.trim() : "";
+        break;
+      case "extraArgs":
+        this.plugin.settings.extraArgs = typeof value === "string" ? value : "";
+        break;
+      case "ignoreFileName":
+        this.plugin.settings.ignoreFileName =
+          typeof value === "string" && value.trim() ? value.trim() : ".rcloneignore";
+        break;
+      case "syncMode":
+        this.plugin.settings.syncMode = value as SyncMode;
+        break;
+      case "conflictStrategy":
+        this.plugin.settings.conflictStrategy = value as ConflictStrategy;
+        break;
+      case "notificationMode":
+        this.plugin.settings.notificationMode = value as NotificationMode;
+        break;
+      case "syncTimeoutMinutes":
+        if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+          this.plugin.settings.syncTimeoutMinutes = Math.floor(value);
+        }
+        break;
+      case "startupDelaySeconds":
+        if (typeof value === "number" && Number.isFinite(value) && value >= 1) {
+          this.plugin.settings.startupDelaySeconds = Math.floor(value);
+        }
+        break;
+      case "autoSyncIntervalMinutes":
+        if (typeof value === "number" && Number.isFinite(value) && value >= 1) {
+          this.plugin.settings.autoSyncIntervalMinutes = Math.floor(value);
+        }
+        break;
+      case "fileChangeDebounceSeconds":
+        if (typeof value === "number" && Number.isFinite(value) && value >= 3) {
+          this.plugin.settings.fileChangeDebounceSeconds = Math.floor(value);
+        }
+        break;
+      case "enableIgnoreFile":
+      case "autoSyncOnStartup":
+      case "autoSyncIntervalEnabled":
+      case "autoSyncOnFileChange":
+        this.plugin.settings[settingKey] = Boolean(value);
+        break;
+    }
+
+    await this.plugin.saveSettings();
+
+    if (settingKey === "ignoreFileName" && this.reloadIgnoreEditorFn) {
+      void this.reloadIgnoreEditorFn();
+    }
+    if (VISIBILITY_TRIGGER_KEYS.has(settingKey)) {
+      this.refreshDomState();
+    }
+  }
+
+  /**
+   * Imperative fallback for Obsidian versions prior to 1.13.0.
+   * Obsidian 1.13.0+ uses getSettingDefinitions() and skips display().
+   */
   display(): void {
+    this.renderLegacyView();
+  }
+
+  private renderLegacyView(): void {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("rclone-settings");
 
-    this.renderRcloneSection(containerEl);
-    this.renderAutoSyncSection(containerEl);
-    this.renderIgnoreSection(containerEl);
+    this.renderLegacyRcloneSection(containerEl);
+    this.renderLegacyAutoSyncSection(containerEl);
+    this.renderLegacyIgnoreSection(containerEl);
   }
 
-  private renderRcloneSection(containerEl: HTMLElement): void {
-    new Setting(containerEl).setName(t("settings.sectionRclone")).setHeading();
-
-    new Setting(containerEl)
-      .setName(t("settings.rclonePathName"))
-      .setDesc(t("settings.rclonePathDesc"))
-      .addText((text) =>
+  private configureRclonePathSetting(setting: Setting): void {
+    let textComp: TextComponent | null = null;
+    setting
+      .addText((text) => {
+        textComp = text;
         text
           .setPlaceholder(t("settings.rclonePathPlaceholder"))
           .setValue(this.plugin.settings.rclonePath)
           .onChange(async (value) => {
             this.plugin.settings.rclonePath = value.trim();
             await this.plugin.saveSettings();
-          }),
-      )
+          });
+      })
       .addButton((btn) =>
         btn.setButtonText(t("settings.autoDetectBtn")).onClick(async () => {
           const detected = await resolveRcloneBinary("");
           this.plugin.settings.rclonePath = detected;
           await this.plugin.saveSettings();
+          textComp?.setValue(detected);
           new Notice(t("notice.detectedBinary", { path: detected }));
-          this.display();
         }),
       )
       .addButton((btn) =>
@@ -57,34 +411,23 @@ export class RcloneSettingTab extends PluginSettingTab {
           }
         }),
       );
+  }
 
-    new Setting(containerEl)
-      .setName(t("settings.configPathName"))
-      .setDesc(t("settings.configPathDesc"))
-      .addText((text) =>
-        text
-          .setPlaceholder(t("settings.configPathPlaceholder"))
-          .setValue(this.plugin.settings.rcloneConfigPath)
-          .onChange(async (value) => {
-            this.plugin.settings.rcloneConfigPath = value.trim();
-            await this.plugin.saveSettings();
-          }),
-      );
+  private configureRemotePathSetting(setting: Setting): void {
+    let textComp: TextComponent | null = null;
+    let remoteListContainer: HTMLDivElement | null = null;
 
-    const remoteListContainer = containerEl.createDiv({ cls: "rclone-remote-pills is-hidden" });
-
-    const remoteSetting = new Setting(containerEl)
-      .setName(t("settings.remotePathName"))
-      .setDesc(t("settings.remotePathDesc"))
-      .addText((text) =>
+    setting
+      .addText((text) => {
+        textComp = text;
         text
           .setPlaceholder(t("settings.remotePathPlaceholder"))
           .setValue(this.plugin.settings.remotePath)
           .onChange(async (value) => {
             this.plugin.settings.remotePath = value.trim();
             await this.plugin.saveSettings();
-          }),
-      )
+          });
+      })
       .addButton((btn) =>
         btn.setButtonText(t("settings.listRemotesBtn")).onClick(async () => {
           try {
@@ -92,6 +435,11 @@ export class RcloneSettingTab extends PluginSettingTab {
               this.plugin.settings.rclonePath,
               this.plugin.settings.rcloneConfigPath,
             );
+            if (!remoteListContainer || !remoteListContainer.isConnected) {
+              remoteListContainer = setting.settingEl.ownerDocument.createElement("div");
+              remoteListContainer.addClass("rclone-remote-pills", "is-hidden");
+              setting.settingEl.after(remoteListContainer);
+            }
             remoteListContainer.empty();
             if (remotes.length === 0) {
               remoteListContainer.addClass("is-hidden");
@@ -111,9 +459,10 @@ export class RcloneSettingTab extends PluginSettingTab {
               pill.addEventListener("click", () => {
                 void (async () => {
                   const vaultName = this.app.vault.getName();
-                  this.plugin.settings.remotePath = `${remote}Notes/${vaultName}`;
+                  const nextRemotePath = `${remote}Notes/${vaultName}`;
+                  this.plugin.settings.remotePath = nextRemotePath;
                   await this.plugin.saveSettings();
-                  this.display();
+                  textComp?.setValue(nextRemotePath);
                 })();
               });
             }
@@ -123,9 +472,107 @@ export class RcloneSettingTab extends PluginSettingTab {
           }
         }),
       );
+  }
 
-    // Move pills directly below the remote path setting
-    remoteSetting.settingEl.after(remoteListContainer);
+  private renderIgnoreEditorInto(parentEl: HTMLElement): void {
+    const editorWrapper = parentEl.createDiv({ cls: "rclone-ignore-editor" });
+    const statusRow = editorWrapper.createDiv({ cls: "rclone-ignore-status-row" });
+    const pathLabel = statusRow.createSpan({
+      cls: "rclone-ignore-path",
+      text: t("settings.ignorePathLabel", { path: this.plugin.ignoreManager.getFilePath() }),
+    });
+
+    const toolbar = editorWrapper.createDiv({ cls: "rclone-ignore-toolbar" });
+    const createBtn = toolbar.createEl("button", {
+      text: t("settings.createDefaultBtn"),
+      cls: "rclone-btn-small",
+    });
+    const reloadBtn = toolbar.createEl("button", {
+      text: t("settings.reloadBtn"),
+      cls: "rclone-btn-small",
+    });
+    const saveBtn = toolbar.createEl("button", {
+      text: t("settings.saveIgnoreBtn"),
+      cls: "mod-cta rclone-btn-small",
+    });
+
+    const textarea = editorWrapper.createEl("textarea", {
+      cls: "rclone-ignore-textarea",
+      attr: {
+        rows: "12",
+        spellcheck: "false",
+        placeholder: t("settings.ignorePlaceholder", { configDir: this.app.vault.configDir }),
+      },
+    });
+
+    const loadIgnoreContent = async (): Promise<void> => {
+      const content = await this.plugin.ignoreManager.read();
+      const absPath = this.plugin.ignoreManager.getFilePath();
+      if (content === null) {
+        pathLabel.setText(t("settings.ignoreNotCreated", { path: absPath }));
+        textarea.value = "";
+      } else {
+        pathLabel.setText(t("settings.ignoreLoaded", { path: absPath }));
+        textarea.value = content;
+      }
+    };
+
+    this.reloadIgnoreEditorFn = loadIgnoreContent;
+    void loadIgnoreContent();
+
+    createBtn.addEventListener("click", () => {
+      void (async () => {
+        const { path: createdPath, created } = await this.plugin.ignoreManager.ensureExists();
+        await loadIgnoreContent();
+        new Notice(
+          created
+            ? t("notice.ignoreCreated", { path: createdPath })
+            : t("notice.ignoreExistsRefreshed"),
+        );
+      })();
+    });
+
+    reloadBtn.addEventListener("click", () => {
+      void (async () => {
+        await loadIgnoreContent();
+        new Notice(t("notice.ignoreReloaded"));
+      })();
+    });
+
+    saveBtn.addEventListener("click", () => {
+      void (async () => {
+        const savedPath = await this.plugin.ignoreManager.write(textarea.value);
+        pathLabel.setText(t("settings.ignoreSavedLabel", { path: savedPath }));
+        new Notice(t("notice.ignoreSaved", { path: savedPath }));
+      })();
+    });
+  }
+
+  private renderLegacyRcloneSection(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName(t("settings.sectionRclone")).setHeading();
+
+    const rclonePathSetting = new Setting(containerEl)
+      .setName(t("settings.rclonePathName"))
+      .setDesc(t("settings.rclonePathDesc"));
+    this.configureRclonePathSetting(rclonePathSetting);
+
+    new Setting(containerEl)
+      .setName(t("settings.configPathName"))
+      .setDesc(t("settings.configPathDesc"))
+      .addText((text) =>
+        text
+          .setPlaceholder(t("settings.configPathPlaceholder"))
+          .setValue(this.plugin.settings.rcloneConfigPath)
+          .onChange(async (value) => {
+            this.plugin.settings.rcloneConfigPath = value.trim();
+            await this.plugin.saveSettings();
+          }),
+      );
+
+    const remoteSetting = new Setting(containerEl)
+      .setName(t("settings.remotePathName"))
+      .setDesc(t("settings.remotePathDesc"));
+    this.configureRemotePathSetting(remoteSetting);
 
     new Setting(containerEl)
       .setName(t("settings.syncModeName"))
@@ -139,7 +586,7 @@ export class RcloneSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.settings.syncMode = value as SyncMode;
             await this.plugin.saveSettings();
-            this.display();
+            this.renderLegacyView();
           }),
       );
 
@@ -216,7 +663,7 @@ export class RcloneSettingTab extends PluginSettingTab {
       );
   }
 
-  private renderAutoSyncSection(containerEl: HTMLElement): void {
+  private renderLegacyAutoSyncSection(containerEl: HTMLElement): void {
     new Setting(containerEl).setName(t("settings.sectionAutoSync")).setHeading();
 
     new Setting(containerEl)
@@ -226,7 +673,7 @@ export class RcloneSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.autoSyncOnStartup).onChange(async (value) => {
           this.plugin.settings.autoSyncOnStartup = value;
           await this.plugin.saveSettings();
-          this.display();
+          this.renderLegacyView();
         }),
       );
 
@@ -254,7 +701,7 @@ export class RcloneSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.autoSyncIntervalEnabled).onChange(async (value) => {
           this.plugin.settings.autoSyncIntervalEnabled = value;
           await this.plugin.saveSettings();
-          this.display();
+          this.renderLegacyView();
         }),
       );
 
@@ -282,7 +729,7 @@ export class RcloneSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.autoSyncOnFileChange).onChange(async (value) => {
           this.plugin.settings.autoSyncOnFileChange = value;
           await this.plugin.saveSettings();
-          this.display();
+          this.renderLegacyView();
         }),
       );
 
@@ -319,7 +766,7 @@ export class RcloneSettingTab extends PluginSettingTab {
       );
   }
 
-  private renderIgnoreSection(containerEl: HTMLElement): void {
+  private renderLegacyIgnoreSection(containerEl: HTMLElement): void {
     new Setting(containerEl).setName(t("settings.sectionIgnore")).setHeading();
 
     new Setting(containerEl)
@@ -329,7 +776,7 @@ export class RcloneSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.enableIgnoreFile).onChange(async (value) => {
           this.plugin.settings.enableIgnoreFile = value;
           await this.plugin.saveSettings();
-          this.display();
+          this.renderLegacyView();
         }),
       );
 
@@ -343,78 +790,12 @@ export class RcloneSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.settings.ignoreFileName = value.trim() || ".rcloneignore";
             await this.plugin.saveSettings();
+            if (this.reloadIgnoreEditorFn) {
+              void this.reloadIgnoreEditorFn();
+            }
           }),
       );
 
-    const editorWrapper = containerEl.createDiv({ cls: "rclone-ignore-editor" });
-    const statusRow = editorWrapper.createDiv({ cls: "rclone-ignore-status-row" });
-    const pathLabel = statusRow.createSpan({
-      cls: "rclone-ignore-path",
-      text: t("settings.ignorePathLabel", { path: this.plugin.ignoreManager.getFilePath() }),
-    });
-
-    const toolbar = editorWrapper.createDiv({ cls: "rclone-ignore-toolbar" });
-    const createBtn = toolbar.createEl("button", {
-      text: t("settings.createDefaultBtn"),
-      cls: "rclone-btn-small",
-    });
-    const reloadBtn = toolbar.createEl("button", {
-      text: t("settings.reloadBtn"),
-      cls: "rclone-btn-small",
-    });
-    const saveBtn = toolbar.createEl("button", {
-      text: t("settings.saveIgnoreBtn"),
-      cls: "mod-cta rclone-btn-small",
-    });
-
-    const textarea = editorWrapper.createEl("textarea", {
-      cls: "rclone-ignore-textarea",
-      attr: {
-        rows: "12",
-        spellcheck: "false",
-        placeholder: t("settings.ignorePlaceholder", { configDir: this.app.vault.configDir }),
-      },
-    });
-
-    const loadIgnoreContent = async (): Promise<void> => {
-      const content = await this.plugin.ignoreManager.read();
-      const absPath = this.plugin.ignoreManager.getFilePath();
-      if (content === null) {
-        pathLabel.setText(t("settings.ignoreNotCreated", { path: absPath }));
-        textarea.value = "";
-      } else {
-        pathLabel.setText(t("settings.ignoreLoaded", { path: absPath }));
-        textarea.value = content;
-      }
-    };
-
-    void loadIgnoreContent();
-
-    createBtn.addEventListener("click", () => {
-      void (async () => {
-        const { path: createdPath, created } = await this.plugin.ignoreManager.ensureExists();
-        await loadIgnoreContent();
-        new Notice(
-          created
-            ? t("notice.ignoreCreated", { path: createdPath })
-            : t("notice.ignoreExistsRefreshed"),
-        );
-      })();
-    });
-
-    reloadBtn.addEventListener("click", () => {
-      void (async () => {
-        await loadIgnoreContent();
-        new Notice(t("notice.ignoreReloaded"));
-      })();
-    });
-
-    saveBtn.addEventListener("click", () => {
-      void (async () => {
-        const savedPath = await this.plugin.ignoreManager.write(textarea.value);
-        pathLabel.setText(t("settings.ignoreSavedLabel", { path: savedPath }));
-        new Notice(t("notice.ignoreSaved", { path: savedPath }));
-      })();
-    });
+    this.renderIgnoreEditorInto(containerEl);
   }
 }
