@@ -1,0 +1,324 @@
+/* Status bar */
+.rclone-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+.rclone-status-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rclone-status-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rclone-status-bar.is-syncing .rclone-status-icon svg,
+.rclone-ribbon-syncing svg {
+  animation: rclone-spin 1.1s linear infinite;
+}
+
+.rclone-status-bar.is-error {
+  color: var(--text-error);
+}
+
+.rclone-status-bar.is-success .rclone-status-icon {
+  color: var(--text-success);
+}
+
+@keyframes rclone-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Progress modal */
+.rclone-progress-modal .rclone-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.rclone-progress-modal .rclone-modal-header h2 {
+  margin: 0;
+}
+
+.rclone-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+
+.rclone-badge.is-syncing {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.rclone-badge.is-success {
+  background-color: rgba(46, 160, 67, 0.16);
+  color: var(--text-success);
+}
+
+.rclone-badge.is-warning {
+  background-color: rgba(210, 153, 34, 0.18);
+  color: var(--text-warning);
+}
+
+.rclone-badge.is-error {
+  background-color: rgba(248, 81, 73, 0.16);
+  color: var(--text-error);
+}
+
+.rclone-modal-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.rclone-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: var(--font-ui-small);
+  margin-bottom: 12px;
+}
+
+.rclone-banner.is-hidden,
+.rclone-transferring-list.is-hidden,
+.rclone-remote-pills.is-hidden {
+  display: none;
+}
+
+.rclone-banner-pending {
+  background-color: var(--background-secondary);
+  border-left: 3px solid var(--interactive-accent);
+}
+
+.rclone-banner-warning {
+  background-color: rgba(210, 153, 34, 0.12);
+  border-left: 3px solid var(--text-warning);
+}
+
+.rclone-progress-section {
+  margin-bottom: 14px;
+}
+
+.rclone-progress-label-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-ui-small);
+  margin-bottom: 6px;
+}
+
+.rclone-pct-text {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rclone-progress-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  background-color: var(--background-modifier-border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.rclone-progress-fill {
+  height: 100%;
+  background-color: var(--interactive-accent);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.rclone-progress-fill.is-indeterminate {
+  position: absolute;
+  animation: rclone-indeterminate 1.4s ease-in-out infinite;
+}
+
+@keyframes rclone-indeterminate {
+  0% {
+    left: -35%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.rclone-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rclone-stat-card {
+  background-color: var(--background-secondary);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.rclone-stat-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.rclone-stat-value {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rclone-transferring-list {
+  background-color: var(--background-secondary);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  font-size: var(--font-ui-smaller);
+}
+
+.rclone-transferring-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--text-muted);
+}
+
+.rclone-transferring-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.rclone-transferring-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rclone-transferring-meta {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rclone-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rclone-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.rclone-log-header h3 {
+  margin: 0;
+  font-size: var(--font-ui-medium);
+}
+
+.rclone-log-list {
+  height: 220px;
+  overflow-y: auto;
+  background-color: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 8px;
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rclone-log-empty {
+  color: var(--text-muted);
+}
+
+.rclone-log-line {
+  display: flex;
+  gap: 8px;
+  word-break: break-word;
+  padding: 1px 0;
+}
+
+.rclone-log-time {
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.rclone-log-line.is-warning .rclone-log-msg {
+  color: var(--text-warning);
+}
+
+.rclone-log-line.is-error .rclone-log-msg {
+  color: var(--text-error);
+}
+
+/* Settings page */
+.rclone-btn-small {
+  font-size: var(--font-ui-smaller);
+  padding: 4px 10px;
+  height: auto;
+}
+
+.rclone-remote-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 14px 0;
+  padding: 8px 10px;
+  background-color: var(--background-secondary);
+  border-radius: 6px;
+}
+
+.rclone-remote-pills-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.rclone-ignore-editor {
+  margin-top: 8px;
+}
+
+.rclone-ignore-status-row {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.rclone-ignore-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rclone-ignore-textarea {
+  width: 100%;
+  font-family: var(--font-monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 10px;
+  resize: vertical;
+}

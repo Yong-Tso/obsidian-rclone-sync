@@ -1,0 +1,9 @@
+node_modules/
+main.js
+data.json
+.env.local
+.hotreload
+.DS_Store
+*.log
+dist/
+coverage/
