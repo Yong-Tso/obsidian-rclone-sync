@@ -2,6 +2,7 @@ import {
   App,
   Notice,
   PluginSettingTab,
+  requireApiVersion,
   Setting,
   SettingDefinitionItem,
   TextComponent,
@@ -355,7 +356,7 @@ export class RcloneSettingTab extends PluginSettingTab {
     if (settingKey === "ignoreFileName" && this.reloadIgnoreEditorFn) {
       void this.reloadIgnoreEditorFn();
     }
-    if (VISIBILITY_TRIGGER_KEYS.has(settingKey)) {
+    if (VISIBILITY_TRIGGER_KEYS.has(settingKey) && requireApiVersion("1.13.0")) {
       this.refreshDomState();
     }
   }
@@ -436,9 +437,11 @@ export class RcloneSettingTab extends PluginSettingTab {
               this.plugin.settings.rcloneConfigPath,
             );
             if (!remoteListContainer || !remoteListContainer.isConnected) {
-              remoteListContainer = setting.settingEl.ownerDocument.createElement("div");
-              remoteListContainer.addClass("rclone-remote-pills", "is-hidden");
-              setting.settingEl.after(remoteListContainer);
+              const host = setting.settingEl.parentElement ?? setting.settingEl;
+              remoteListContainer = host.createDiv({ cls: "rclone-remote-pills is-hidden" });
+              if (host !== setting.settingEl) {
+                setting.settingEl.after(remoteListContainer);
+              }
             }
             remoteListContainer.empty();
             if (remotes.length === 0) {
