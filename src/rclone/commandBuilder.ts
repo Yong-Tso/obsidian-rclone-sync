@@ -58,23 +58,33 @@ export function maskProxyUrl(proxyUrl: string): string {
 
 /**
  * Splits a CLI argument string into an argv array, supporting single/double quotes
- * and backslash escapes without invoking a shell.
+ * without invoking a shell.
+ *
+ * A backslash only escapes the next character when that character is a quote or
+ * whitespace (`\"`, `\'`, `\ `; inside double quotes only `\"`). Every other
+ * backslash is kept as-is, so Windows paths such as `C:\Users\me\rclone.conf`
+ * and `\\server\share` survive unchanged.
  */
 export function parseExtraArgs(raw: string): string[] {
   const args: string[] = [];
   let current = "";
   let quote: "'" | '"' | null = null;
-  let escaping = false;
+
+  const isEscapable = (next: string | undefined): boolean => {
+    if (next === undefined) {
+      return false;
+    }
+    if (quote === '"') {
+      return next === '"';
+    }
+    return next === '"' || next === "'" || /\s/.test(next);
+  };
 
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i];
-    if (escaping) {
-      current += ch;
-      escaping = false;
-      continue;
-    }
-    if (ch === "\\" && quote !== "'") {
-      escaping = true;
+    if (ch === "\\" && quote !== "'" && isEscapable(raw[i + 1])) {
+      current += raw[i + 1];
+      i++;
       continue;
     }
     if (quote) {
@@ -99,9 +109,6 @@ export function parseExtraArgs(raw: string): string[] {
     current += ch;
   }
 
-  if (escaping) {
-    current += "\\";
-  }
   if (current.length > 0) {
     args.push(current);
   }

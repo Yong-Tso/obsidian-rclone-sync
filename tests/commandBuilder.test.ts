@@ -28,6 +28,26 @@ describe("commandBuilder", () => {
     ]);
   });
 
+  it("keeps backslashes in Windows paths instead of treating them as escapes", () => {
+    expect(parseExtraArgs(String.raw`--workdir C:\Users\me\bisync`)).toEqual(["--workdir", String.raw`C:\Users\me\bisync`]);
+    expect(parseExtraArgs(String.raw`--config "C:\Program Files\rclone\rclone.conf"`)).toEqual([
+      "--config",
+      String.raw`C:\Program Files\rclone\rclone.conf`,
+    ]);
+    expect(parseExtraArgs(String.raw`--workdir '\\server\share\work dir'`)).toEqual([
+      "--workdir",
+      String.raw`\\server\share\work dir`,
+    ]);
+    expect(parseExtraArgs(String.raw`--workdir \\server\share`)).toEqual(["--workdir", String.raw`\\server\share`]);
+    expect(parseExtraArgs("--exclude C:\\tmp\\")).toEqual(["--exclude", "C:\\tmp\\"]);
+  });
+
+  it("still supports escaping quotes and spaces with a backslash", () => {
+    expect(parseExtraArgs(String.raw`--header "X-Name: \"quoted\""`)).toEqual(["--header", `X-Name: "quoted"`]);
+    expect(parseExtraArgs(String.raw`--filter it\'s`)).toEqual(["--filter", "it's"]);
+    expect(parseExtraArgs(String.raw`--workdir /tmp/my\ dir --fast-list`)).toEqual(["--workdir", "/tmp/my dir", "--fast-list"]);
+  });
+
   it("builds bisync args with conflict strategy, ignore file, resync, and dry-run", () => {
     const args = buildRcloneArgs({
       localPath: "/vault",
