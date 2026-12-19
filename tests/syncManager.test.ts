@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { setLocaleOverride, t } from "../src/i18n";
 import { RcloneExecutionOutcome, RunningProcessHandle } from "../src/rclone/rcloneRunner";
+import { BisyncLockInspection } from "../src/rclone/bisyncLock";
 import { SyncManager } from "../src/sync/syncManager";
 import { createInitialProgress, DEFAULT_SETTINGS, OverlapEvent, SyncResult } from "../src/types";
 
@@ -167,6 +168,103 @@ describe("SyncManager single-flight & single-pending-slot behavior", () => {
     expect(completions[0].cancelled).toBe(true);
     expect(manager.getState()).toBe("idle");
     expect(runs).toHaveLength(1);
+  });
+
+  describe("stale bisync lock recovery", () => {
+    const lockPath = "C:\\cache\\rclone\\bisync\\vault..remote.lck";
+    const lockedOutcome: Partial<RcloneExecutionOutcome> = {
+      success: false,
+      exitCode: 1,
+      bisyncLockPath: lockPath,
+      errorMessage: "rclone exited abnormally (exit code 1).",
+    };
+
+    function setup(inspection: BisyncLockInspection | (() => Promise<BisyncLockInspection>)) {
+      const { executor, runs } = createDeferredExecutor();
+      const completions: SyncResult[] = [];
+      const lockOps = {
+        inspect: vi.fn(typeof inspection === "function" ? inspection : async () => inspection),
+        remove: vi.fn(async () => {}),
+      };
+      const manager = new SyncManager({
+        getSettings: () => ({ ...DEFAULT_SETTINGS, remotePath: "gdrive:Vault", syncMode: "bisync" }),
+        getVaultPath: () => "/vault",
+        getIgnoreFilePath: async () => null,
+        executor,
+        resolveBinary: async () => "/usr/bin/rclone",
+        followUpDelayMs: 10,
+        bisyncLockOps: lockOps,
+      });
+      manager.subscribe({ onSyncComplete: (res) => completions.push(res) });
+      return { manager, runs, completions, lockOps };
+    }
+
+    it("removes a stale lock and retries once within the same run", async () => {
+      const { manager, runs, completions, lockOps } = setup({ status: "stale", pid: 4242 });
+
+      manager.requestSync("manual");
+      await vi.waitFor(() => expect(runs).toHaveLength(1));
+      runs[0].deferred.resolveRun(lockedOutcome);
+
+      await vi.waitFor(() => expect(runs).toHaveLength(2));
+      expect(lockOps.remove).toHaveBeenCalledWith(lockPath);
+      expect(manager.getState()).toBe("syncing");
+      expect(completions).toHaveLength(0);
+
+      runs[1].deferred.resolveRun();
+      await vi.waitFor(() => expect(completions).toHaveLength(1));
+      expect(completions[0].success).toBe(true);
+      expect(completions[0].logs.map((l) => l.message).join("\n")).toContain("PID 4242");
+    });
+
+    it("never removes a lock held by a running rclone process", async () => {
+      const { manager, runs, completions, lockOps } = setup({ status: "active", pid: 777 });
+
+      manager.requestSync("manual");
+      await vi.waitFor(() => expect(runs).toHaveLength(1));
+      runs[0].deferred.resolveRun(lockedOutcome);
+
+      await vi.waitFor(() => expect(completions).toHaveLength(1));
+      expect(lockOps.remove).not.toHaveBeenCalled();
+      expect(runs).toHaveLength(1);
+      expect(completions[0].success).toBe(false);
+      expect(completions[0].errorMessage).toContain("PID 777");
+      expect(completions[0].errorMessage).toContain(lockPath);
+    });
+
+    it("gives up with the lock path if the retry is blocked again", async () => {
+      const { manager, runs, completions } = setup({ status: "stale", pid: 4242 });
+
+      manager.requestSync("manual");
+      await vi.waitFor(() => expect(runs).toHaveLength(1));
+      runs[0].deferred.resolveRun(lockedOutcome);
+      await vi.waitFor(() => expect(runs).toHaveLength(2));
+      runs[1].deferred.resolveRun(lockedOutcome);
+
+      await vi.waitFor(() => expect(completions).toHaveLength(1));
+      expect(runs).toHaveLength(2);
+      expect(completions[0].success).toBe(false);
+      expect(completions[0].errorMessage).toContain(lockPath);
+    });
+
+    it("does not retry if the user cancels while the lock is being inspected", async () => {
+      let release!: (v: BisyncLockInspection) => void;
+      const { manager, runs, completions, lockOps } = setup(
+        () => new Promise<BisyncLockInspection>((r) => (release = r)),
+      );
+
+      manager.requestSync("manual");
+      await vi.waitFor(() => expect(runs).toHaveLength(1));
+      runs[0].deferred.resolveRun(lockedOutcome);
+      await vi.waitFor(() => expect(lockOps.inspect).toHaveBeenCalled());
+
+      manager.cancelCurrentSync(true);
+      release({ status: "stale", pid: 4242 });
+
+      await vi.waitFor(() => expect(completions).toHaveLength(1));
+      expect(runs).toHaveLength(1);
+      expect(completions[0].cancelled).toBe(true);
+    });
   });
 
   it("passes normalized proxyUrl to executor and logs masked credentials", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  extractBisyncLockPath,
   formatBytes,
   formatDuration,
   formatSpeed,
@@ -63,6 +64,29 @@ describe("progressParser", () => {
     expect(parsed.log?.level).toBe("error");
     expect(parsed.log?.message).toBe("Bisync aborted. Must run --resync to recover.");
     expect(parsed.needsBisyncResync).toBe(true);
+  });
+
+  it("extracts the lock file path from rclone's 'prior lock file found' error", () => {
+    // Captured from rclone v1.76.1 with --use-json-log
+    const lockPath = "C:\\Users\\Jane Doe\\AppData\\Local\\rclone\\bisync\\C__vault..gdrive_Vault.lck";
+    const line = JSON.stringify({
+      time: "2026-12-19T16:37:59.9680491+08:00",
+      level: "notice",
+      msg:
+        `Failed to bisync: \u001b[31mprior lock file found: \u001b[93m${lockPath}\u001b[0m \n` +
+        "\u001b[0m\u001b[35mTip: this indicates that another bisync run (of these same paths) either is still running or was interrupted before completion. \n" +
+        `\u001b[0m\u001b[91mrclone deletefile "${lockPath}"\u001b[0m`,
+      source: "cmd/cmd.go:334",
+    });
+
+    const parsed = parseRcloneLogLine(line);
+    expect(parsed.bisyncLockPath).toBe(lockPath);
+    expect(parsed.needsBisyncResync).toBeFalsy();
+
+    expect(extractBisyncLockPath("NOTICE: Failed to bisync: prior lock file found: /home/u/.cache/rclone/bisync/a..b.lck")).toBe(
+      "/home/u/.cache/rclone/bisync/a..b.lck",
+    );
+    expect(extractBisyncLockPath("Bisync aborted. Must run --resync to recover.")).toBeNull();
   });
 
   it("handles plain text fallback lines gracefully", () => {

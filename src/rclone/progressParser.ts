@@ -44,6 +44,17 @@ export interface ParsedLine {
   log?: SyncLogEntry;
   progress?: Partial<SyncProgress>;
   needsBisyncResync?: boolean;
+  /** Set when bisync refused to start because a prior lock file exists. */
+  bisyncLockPath?: string;
+}
+
+/**
+ * Extracts the lock file path from rclone's "prior lock file found: <path>" error.
+ * Paths may contain spaces, so match lazily up to the ".lck" extension.
+ */
+export function extractBisyncLockPath(message: string): string | null {
+  const match = /prior lock file found:\s*(\S.*?\.lck)\b/i.exec(message);
+  return match ? match[1] : null;
 }
 
 const BISYNC_RESYNC_PATTERNS = [
@@ -171,6 +182,10 @@ export function parseRcloneLogLine(rawLine: string): ParsedLine {
         if (detectNeedsBisyncResync(cleanMsg)) {
           result.needsBisyncResync = true;
         }
+        const lockPath = extractBisyncLockPath(cleanMsg);
+        if (lockPath) {
+          result.bisyncLockPath = lockPath;
+        }
       }
 
       return result;
@@ -188,6 +203,7 @@ export function parseRcloneLogLine(rawLine: string): ParsedLine {
       message: cleanText,
     },
     needsBisyncResync: detectNeedsBisyncResync(cleanText),
+    bisyncLockPath: extractBisyncLockPath(cleanText) ?? undefined,
   };
 }
 

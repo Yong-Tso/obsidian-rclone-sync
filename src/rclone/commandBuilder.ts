@@ -108,6 +108,9 @@ export function parseExtraArgs(raw: string): string[] {
   return args;
 }
 
+/** Expiry for bisync lock files; 2m is the smallest value rclone accepts. */
+export const BISYNC_MAX_LOCK = "2m";
+
 export interface BuildCommandParams {
   localPath: string;
   settings: RclonePluginSettings;
@@ -138,6 +141,11 @@ export function buildRcloneArgs(params: BuildCommandParams): string[] {
     }
     if (bisyncWorkDir) {
       args.push("--workdir", bisyncWorkDir);
+    }
+    // Let a lock left by an interrupted run (cancel, timeout, crash) expire on its own.
+    // rclone renews the lock while it runs, so this never steals a live run's lock.
+    if (!/(^|\s)--max-lock(\s|=|$)/.test(settings.extraArgs)) {
+      args.push("--max-lock", BISYNC_MAX_LOCK);
     }
   } else if (mode === "push") {
     args.push("sync", localPath, remotePath);

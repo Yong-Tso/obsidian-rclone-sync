@@ -14,7 +14,13 @@ import {
 import { t } from "../i18n";
 import { buildRcloneArgs, maskProxyUrl, normalizeProxyUrl } from "../rclone/commandBuilder";
 import { resolveRcloneBinary } from "../rclone/rcloneBinary";
-import { executeRclone, RcloneRunCallbacks, RunningProcessHandle } from "../rclone/rcloneRunner";
+import {
+  executeRclone,
+  RcloneExecutionOutcome,
+  RcloneRunCallbacks,
+  RunningProcessHandle,
+} from "../rclone/rcloneRunner";
+import { BisyncLockInspection, BisyncLockOps, defaultBisyncLockOps } from "../rclone/bisyncLock";
 
 export type RcloneExecutorFn = (
   binary: string,
@@ -30,6 +36,8 @@ export interface SyncManagerDeps {
   resolveBinary?: (configuredPath?: string) => Promise<string>;
   /** Delay before starting a queued follow-up sync, in ms. */
   followUpDelayMs?: number;
+  /** Inspects/removes bisync lock files; injectable for tests. */
+  bisyncLockOps?: BisyncLockOps;
 }
 
 export interface SyncManagerListener {
@@ -38,6 +46,10 @@ export interface SyncManagerListener {
   onLog?: (entry: SyncLogEntry) => void;
   onSyncComplete?: (result: SyncResult) => void;
   onOverlap?: (event: OverlapEvent) => void;
+}
+
+function isBlockedByLock(outcome: RcloneExecutionOutcome): boolean {
+  return Boolean(outcome.bisyncLockPath) && !outcome.success && !outcome.cancelled && !outcome.timedOut;
 }
 
 export interface RequestSyncResponse {
@@ -71,11 +83,13 @@ export class SyncManager {
   private readonly executor: RcloneExecutorFn;
   private readonly resolveBinary: (configuredPath?: string) => Promise<string>;
   private readonly followUpDelayMs: number;
+  private readonly lockOps: BisyncLockOps;
 
   constructor(private readonly deps: SyncManagerDeps) {
     this.executor = deps.executor ?? executeRclone;
     this.resolveBinary = deps.resolveBinary ?? resolveRcloneBinary;
     this.followUpDelayMs = deps.followUpDelayMs ?? 500;
+    this.lockOps = deps.bisyncLockOps ?? defaultBisyncLockOps;
   }
 
   subscribe(listener: SyncManagerListener): () => void {
@@ -313,25 +327,31 @@ export class SyncManager {
     const timeoutMs =
       settings.syncTimeoutMinutes > 0 ? settings.syncTimeoutMinutes * 60 * 1000 : 0;
 
-    const handle = this.executor(binary, args, {
-      cwd: localPath,
-      timeoutMs,
-      proxyUrl: normalizedProxy || undefined,
-      callbacks: {
-        onProgress: (progress) => {
-          if (this.currentRun && this.currentRun.id === id) {
-            this.currentRun.progress = progress;
-            this.emitProgress(progress, this.getCurrentRun()!);
-          }
+    const runOnce = (): Promise<RcloneExecutionOutcome> => {
+      const handle = this.executor(binary, args, {
+        cwd: localPath,
+        timeoutMs,
+        proxyUrl: normalizedProxy || undefined,
+        callbacks: {
+          onProgress: (progress) => {
+            if (this.currentRun && this.currentRun.id === id) {
+              this.currentRun.progress = progress;
+              this.emitProgress(progress, this.getCurrentRun()!);
+            }
+          },
+          onLog: (entry) => {
+            this.pushRecentLog(entry);
+          },
         },
-        onLog: (entry) => {
-          this.pushRecentLog(entry);
-        },
-      },
-    });
-    this.currentHandle = handle;
+      });
+      this.currentHandle = handle;
+      return handle.promise;
+    };
 
-    const outcome = await handle.promise;
+    let outcome = await runOnce();
+    if (mode === "bisync" && isBlockedByLock(outcome)) {
+      outcome = await this.recoverFromBisyncLock(outcome, runOnce);
+    }
     const finishedAt = Date.now();
     const result: SyncResult = {
       id,
@@ -353,6 +373,73 @@ export class SyncManager {
     };
 
     this.finishRun(result);
+  }
+
+  /**
+   * bisync refused to start because of a lock file. If the rclone process that
+   * wrote it is gone (killed by cancel/timeout/unload, or crashed), remove the
+   * lock and retry once. A lock held by a live process is never touched.
+   */
+  private async recoverFromBisyncLock(
+    outcome: RcloneExecutionOutcome,
+    runOnce: () => Promise<RcloneExecutionOutcome>,
+  ): Promise<RcloneExecutionOutcome> {
+    const lockPath = outcome.bisyncLockPath!;
+    const blocked = (): RcloneExecutionOutcome => ({
+      ...outcome,
+      errorMessage: t("error.bisyncLockBlocked", { path: lockPath }),
+    });
+
+    let inspection: BisyncLockInspection;
+    try {
+      inspection = await this.lockOps.inspect(lockPath);
+    } catch {
+      inspection = { status: "invalid" };
+    }
+
+    if (inspection.status === "active") {
+      return {
+        ...outcome,
+        errorMessage: t("error.bisyncLockActive", { pid: inspection.pid ?? "?", path: lockPath }),
+      };
+    }
+    if (inspection.status === "invalid") {
+      return blocked();
+    }
+
+    if (inspection.status === "stale") {
+      try {
+        await this.lockOps.remove(lockPath);
+      } catch (err) {
+        this.pushRecentLog({
+          timestamp: new Date().toISOString(),
+          level: "error",
+          message: err instanceof Error ? err.message : String(err),
+        });
+        return blocked();
+      }
+      this.pushRecentLog({
+        timestamp: new Date().toISOString(),
+        level: "warning",
+        message: t("log.staleLockRemoved", { pid: inspection.pid ?? "?", path: lockPath }),
+      });
+    }
+
+    // Cancelled or unloaded while we were inspecting the lock
+    if (this.disposed || this.state !== "syncing") {
+      return { ...outcome, cancelled: true, errorMessage: t("error.cancelledByUser") };
+    }
+
+    this.pushRecentLog({
+      timestamp: new Date().toISOString(),
+      level: "info",
+      message: t("log.retryingAfterLock"),
+    });
+    const retry = await runOnce();
+    if (isBlockedByLock(retry)) {
+      return { ...retry, errorMessage: t("error.bisyncLockBlocked", { path: retry.bisyncLockPath! }) };
+    }
+    return retry;
   }
 
   private finishRun(result: SyncResult): void {

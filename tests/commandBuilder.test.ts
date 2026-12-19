@@ -57,6 +57,24 @@ describe("commandBuilder", () => {
     expect(args).toContain("4");
   });
 
+  it("adds --max-lock to bisync only, and respects a user-supplied value", () => {
+    const bisync = buildRcloneArgs({ localPath: "/vault", settings: makeSettings({ syncMode: "bisync" }) });
+    const idx = bisync.indexOf("--max-lock");
+    expect(idx).toBeGreaterThan(-1);
+    expect(bisync[idx + 1]).toBe("2m");
+
+    const push = buildRcloneArgs({ localPath: "/vault", settings: makeSettings({ syncMode: "push" }) });
+    expect(push).not.toContain("--max-lock");
+
+    for (const extraArgs of ["--max-lock 10m", "--transfers 4 --max-lock=5m"]) {
+      const custom = buildRcloneArgs({
+        localPath: "/vault",
+        settings: makeSettings({ syncMode: "bisync", extraArgs }),
+      });
+      expect(custom.filter((a) => a.startsWith("--max-lock"))).toHaveLength(1);
+    }
+  });
+
   it("builds push and pull sync directions correctly", () => {
     const pushArgs = buildRcloneArgs({
       localPath: "/vault",

@@ -14,6 +14,8 @@ export interface RcloneExecutionOutcome {
   cancelled: boolean;
   timedOut: boolean;
   needsBisyncResync: boolean;
+  /** Lock file that blocked a bisync run ("prior lock file found"), if any. */
+  bisyncLockPath?: string;
   exitCode: number | null;
   errorMessage?: string;
   finalProgress: SyncProgress;
@@ -42,6 +44,7 @@ export function executeRclone(
   let cancelled = false;
   let timedOut = false;
   let needsBisyncResync = false;
+  let bisyncLockPath: string | undefined;
   let lastErrorMessage: string | undefined;
   let child: ChildProcess | null = null;
   let killGraceTimer: number | null = null;
@@ -71,6 +74,9 @@ export function executeRclone(
     const parsed = parseRcloneLogLine(line);
     if (parsed.needsBisyncResync) {
       needsBisyncResync = true;
+    }
+    if (parsed.bisyncLockPath && !bisyncLockPath) {
+      bisyncLockPath = parsed.bisyncLockPath;
     }
     if (parsed.progress) {
       progress = {
@@ -223,6 +229,7 @@ export function executeRclone(
         cancelled,
         timedOut,
         needsBisyncResync,
+        bisyncLockPath,
         exitCode: code,
         errorMessage,
         finalProgress: progress,

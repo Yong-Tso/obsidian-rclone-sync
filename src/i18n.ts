@@ -47,9 +47,16 @@ const EN = {
   "error.timedOutShort": "Sync aborted due to timeout.",
   "error.unknownExit": "rclone exited abnormally (exit code {code}).",
   "error.unknown": "Unknown error",
+  "error.bisyncLockActive":
+    "Another rclone bisync for this vault is still running (PID {pid}). Wait for it to finish, then sync again.\nLock file: {path}",
+  "error.bisyncLockBlocked":
+    "A bisync lock file is blocking sync and could not be removed automatically. Make sure no other rclone bisync is running for this vault, then delete:\n{path}",
   "log.execCommand": "Command: {cmd}",
   "log.usingProxy": "Proxy: {proxy}",
   "log.cancelling": "Cancelling current sync task...",
+  "log.staleLockRemoved":
+    "Removed a bisync lock left by an interrupted run (rclone PID {pid} is no longer running): {path}",
+  "log.retryingAfterLock": "Retrying sync after removing the stale lock...",
 
   // Progress phases
   "phase.connecting": "Connecting to remote and scanning changes...",
@@ -265,9 +272,15 @@ const ZH: Record<TranslationKey, string> = {
   "error.timedOutShort": "同步超时已中止。",
   "error.unknownExit": "rclone 异常退出（退出码 {code}）。",
   "error.unknown": "未知错误",
+  "error.bisyncLockActive":
+    "此仓库的另一个 rclone bisync 仍在运行（PID {pid}），请等待其完成后再同步。\n锁文件：{path}",
+  "error.bisyncLockBlocked":
+    "bisync 锁文件阻止了同步，且无法自动清除。请确认没有其他 rclone bisync 正在同步此仓库后，手动删除：\n{path}",
   "log.execCommand": "执行命令: {cmd}",
   "log.usingProxy": "使用代理: {proxy}",
   "log.cancelling": "正在取消当前同步任务...",
+  "log.staleLockRemoved": "已清除上次中断遗留的 bisync 锁文件（rclone 进程 PID {pid} 已不存在）：{path}",
+  "log.retryingAfterLock": "已清除遗留锁文件，正在重新同步...",
 
   // Progress phases
   "phase.connecting": "正在连接远端并扫描变更...",
